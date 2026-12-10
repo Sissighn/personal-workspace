@@ -17,8 +17,17 @@ export type TodoItem = {
    * expires and simply stays in the list until it is checked off.
    */
   due: string;
+  plannedFor?: string;
+  captureText?: string;
+  sourceUrl?: string;
+  planCalendarEventId?: string;
   steps: TodoStep[];
   done: boolean;
+  /**
+   * The place this to-do holds in the hand-made order, counted from 0. It only decides the list
+   * when the panel sorts by hand; the automatic order ignores it.
+   */
+  position: number;
   createdAt: string;
   /** Empty while the to-do is open. */
   completedAt: string;
@@ -55,7 +64,9 @@ export type CalendarEntry = {
   day: string;
   /** Empty for all-day entries and for to-dos that only carry a date. */
   time: string;
-  source: "todo" | "google";
+  source: "todo" | "plan" | "google";
+  end?: string;
+  busy?: boolean;
   overdue: boolean;
   link: string;
 };
