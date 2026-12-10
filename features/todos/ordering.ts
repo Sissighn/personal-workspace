@@ -61,9 +61,9 @@ function compareStrings(left: string, right: string) {
 }
 
 /**
- * Overdue first, then the remaining dated work in calendar order, then everything without a
- * date. Only inside a group does the important flag win, because a marked to-do must never
- * push a deadline that is actually running out out of sight.
+ * Overdue first, then the remaining dated work, then everything without a date. Which group a
+ * to-do belongs to is decided by its deadline; the order inside the group is the user's own, so
+ * a dragged card stays where it was put without ever hiding a deadline that is running out.
  */
 export function orderTodos(todos: TodoItem[], now: string) {
   return [...todos].sort((left, right) => {
@@ -72,6 +72,22 @@ export function orderTodos(todos: TodoItem[], now: string) {
     if (leftUrgency !== rightUrgency) return URGENCY_RANK[leftUrgency] - URGENCY_RANK[rightUrgency];
 
     // Finished work is a history, so the most recently checked off entry stays on top.
+    if (leftUrgency === "done") return compareStrings(right.completedAt, left.completedAt);
+
+    return left.position - right.position || compareStrings(left.createdAt, right.createdAt);
+  });
+}
+
+/**
+ * The order a list falls into on its own, before anybody has dragged a card: the nearer deadline
+ * first, and a marked to-do ahead of an unmarked one. It is only used to hand out the first
+ * positions, so a list from an older version opens exactly as it closed.
+ */
+export function seedOrder(todos: TodoItem[], now: string) {
+  return [...todos].sort((left, right) => {
+    const leftUrgency = todoUrgency(left, now);
+    const rightUrgency = todoUrgency(right, now);
+    if (leftUrgency !== rightUrgency) return URGENCY_RANK[leftUrgency] - URGENCY_RANK[rightUrgency];
     if (leftUrgency === "done") return compareStrings(right.completedAt, left.completedAt);
 
     if (leftUrgency === "someday") {
@@ -83,6 +99,34 @@ export function orderTodos(todos: TodoItem[], now: string) {
     if (left.important !== right.important) return left.important ? -1 : 1;
     return compareStrings(left.createdAt, right.createdAt);
   });
+}
+
+/**
+ * The order the user arranged by hand. `createdAt` only breaks a tie between two records that
+ * carry the same position, which a list written by an older version can still contain.
+ */
+export function manualOrder(todos: TodoItem[]) {
+  return [...todos].sort((left, right) => left.position - right.position || compareStrings(left.createdAt, right.createdAt));
+}
+
+/** Positions are the array index, so the stored list and the numbers can never disagree. */
+export function withPositions(todos: TodoItem[]) {
+  return todos.map((todo, index) => (todo.position === index ? todo : { ...todo, position: index }));
+}
+
+/**
+ * Puts one to-do directly before or after another one. The drop lands next to a real to-do
+ * rather than at a counted slot, so a move stays where the user dropped it even while a filter
+ * hides part of the list. An unknown target parks the to-do at the end.
+ */
+export function moveTodoTo(todos: TodoItem[], id: string, targetId: string, place: "before" | "after") {
+  const ordered = manualOrder(todos);
+  if (id === targetId || !ordered.some((todo) => todo.id === id)) return withPositions(ordered);
+  const moving = ordered.filter((todo) => todo.id === id);
+  const rest = ordered.filter((todo) => todo.id !== id);
+  const target = rest.findIndex((todo) => todo.id === targetId);
+  const at = target === -1 ? rest.length : place === "after" ? target + 1 : target;
+  return withPositions([...rest.slice(0, at), ...moving, ...rest.slice(at)]);
 }
 
 export function openTodos(todos: TodoItem[]) {
