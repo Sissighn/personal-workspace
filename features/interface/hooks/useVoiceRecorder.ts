@@ -19,7 +19,7 @@ type VoiceRecorderOptions = {
 type TranscriptPayload = { text?: string; error?: string };
 
 const UNSUPPORTED_MESSAGE = "Diese Ansicht kann nicht auf das Mikrofon zugreifen. "
-  + "Öffne JARVIS als App oder rufe die Oberfläche im Browser über localhost auf.";
+  + "Öffne Personal Workspace als App oder rufe die Oberfläche im Browser über localhost auf.";
 
 function isTauriDesktop() {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -134,7 +134,7 @@ export function useVoiceRecorder({ onTranscript, onPhaseChange }: VoiceRecorderO
     } catch (captureError) {
       setError(typeof captureError === "string"
         ? captureError
-        : "Das Mikrofon konnte nicht gestartet werden. Erlaube JARVIS den Zugriff in den Systemeinstellungen unter Datenschutz und Sicherheit.");
+        : "Das Mikrofon konnte nicht gestartet werden. Erlaube Personal Workspace den Zugriff in den Systemeinstellungen unter Datenschutz und Sicherheit.");
       updatePhase("idle");
     }
   }, [updatePhase]);
