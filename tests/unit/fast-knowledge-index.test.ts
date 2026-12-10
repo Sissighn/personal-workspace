@@ -17,6 +17,19 @@ test("extracts evidenced technical concepts and rejects navigation headings", ()
   assert.ok(concepts.every((concept) => concept.occurrences.length > 0));
 });
 
+test("concept capacity grows with the indexed collection past 100 without filling an empty index", () => {
+  const sources = Array.from({ length: 60 }, (_, index) => {
+    const label = `DOC${index}TOPIC`;
+    return {
+      id: `chunk-${index}`, sourceId: `source-${index}`, sourceTitle: label, databaseTitle: "Courses",
+      headingPath: label, text: `${label} Glossary${index} Caching${index}. ${label} Glossary${index} Caching${index}.`,
+    };
+  });
+  assert.equal(extractCorpusConcepts([]).length, 0);
+  assert.ok(extractCorpusConcepts(sources.slice(0, 2)).length < 100);
+  assert.ok(extractCorpusConcepts(sources).length > 100);
+});
+
 test("force simulation preserves positions, stays bounded and supports temporary dragging", () => {
   const node = (id: string, group: string): ConceptNode => ({ id, label: id, description: "", category: group, aliases: [], importance: 0.8, sourceCount: 1, occurrenceCount: 2, lastSeenAt: "", kind: "concept", group, x: 0, y: 0, size: 4 });
   const nodes = [node("a", "AI"), node("b", "AI"), node("c", "Data")];
