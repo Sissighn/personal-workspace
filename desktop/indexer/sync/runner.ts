@@ -17,6 +17,7 @@ import { discoverNotionDatabases } from "../notion/databases";
 import { queryDataSourcePages, readPageContent, type NotionEntry } from "../notion/crawl";
 
 const EMBEDDING_BATCH_SIZE = 32;
+const CONCEPT_INDEX_REVISION = "2";
 
 export type SyncMode = "incremental" | "full";
 
@@ -85,6 +86,17 @@ export class SyncRunner {
         error: previous.error,
       };
     }
+  }
+
+  /** Upgrades derived concepts from cached passages without fetching or changing Notion data. */
+  upgradeStoredConcepts() {
+    if (this.repository.getMeta("concept_index_revision") === CONCEPT_INDEX_REVISION) return;
+    const chunks = this.repository.listSelectedChunks();
+    if (chunks.length) {
+      this.rebuildFastIndex(true, chunks);
+      this.repository.bumpGraphVersion();
+    }
+    this.repository.setMeta("concept_index_revision", CONCEPT_INDEX_REVISION);
   }
 
   isRunning() { return this.running; }
@@ -263,8 +275,7 @@ export class SyncRunner {
     this.progress = { ...this.progress, phase, currentSource: null, currentDatabaseId: null, currentDatabaseTitle: null, error, finishedAt: new Date().toISOString() };
   }
 
-  private rebuildFastIndex(includeSemantic: boolean) {
-    const chunks = this.repository.listSelectedChunks();
+  private rebuildFastIndex(includeSemantic: boolean, chunks = this.repository.listSelectedChunks()) {
     const concepts = extractCorpusConcepts(chunks.map((chunk) => ({
       id: chunk.id,
       sourceId: chunk.sourceId,
@@ -273,17 +284,37 @@ export class SyncRunner {
       headingPath: chunk.headingPath,
       text: chunk.text,
     })));
-    this.repository.replaceConceptIndex(concepts);
-    this.rebuildRelations(includeSemantic);
+    const occurrences = concepts.flatMap((concept) => concept.occurrences.map((entry) => ({
+      conceptId: concept.id, sourceId: entry.sourceId, chunkId: entry.chunkId,
+    })));
+    const chunksById = new Map(chunks.map((chunk) => [chunk.id, chunk]));
+    const labels = new Map(concepts.map((concept) => [concept.id, concept.label]));
+    const relations = this.buildRelations(occurrences, chunksById, includeSemantic ? labels : undefined);
+    this.repository.replaceConceptIndex(concepts, relations);
   }
 
   private rebuildRelations(includeSemantic: boolean) {
     const occurrences = this.repository.allOccurrenceRows();
     const chunks = new Map(this.repository.listSelectedChunks().map((chunk) => [chunk.id, chunk]));
+    const labels = includeSemantic ? new Map(this.repository.listConcepts().map((concept) => [concept.id, concept.label])) : undefined;
+    this.repository.replaceRelations(this.buildRelations(occurrences, chunks, labels));
+  }
+
+  private buildRelations(
+    occurrences: ReturnType<KnowledgeRepository["allOccurrenceRows"]>,
+    chunks: Map<string, StoredChunk>,
+    semanticLabels?: Map<string, string>,
+  ) {
+    const chunksByConcept = new Map<string, Set<string>>();
+    for (const occurrence of occurrences) {
+      const current = chunksByConcept.get(occurrence.conceptId) ?? new Set<string>();
+      current.add(occurrence.chunkId);
+      chunksByConcept.set(occurrence.conceptId, current);
+    }
     const coOccurrence = buildCoOccurrenceEdges(occurrences).map((edge): ConceptEdge => {
-      const evidenceOccurrence = occurrences.find((occurrence) => occurrence.conceptId === edge.source
-        && occurrences.some((other) => other.chunkId === occurrence.chunkId && other.conceptId === edge.target));
-      const chunk = evidenceOccurrence ? chunks.get(evidenceOccurrence.chunkId) : null;
+      const targetChunks = chunksByConcept.get(edge.target);
+      const firstShared = [...(chunksByConcept.get(edge.source) ?? [])].find((id) => targetChunks?.has(id));
+      const chunk = firstShared ? chunks.get(firstShared) : undefined;
       return {
         ...edge,
         evidence: chunk ? [{
@@ -300,13 +331,15 @@ export class SyncRunner {
       this.repository.selectedSourceMetadata(),
       this.repository.selectedSourceLinks(),
     );
-    const semantic = includeSemantic ? this.semanticRelations(occurrences) : [];
-    this.repository.replaceRelations(dedupeEdges([...coOccurrence, ...semantic, ...sourceSignals]));
+    const semantic = semanticLabels ? this.semanticRelations(occurrences, semanticLabels) : [];
+    return dedupeEdges([...coOccurrence, ...semantic, ...sourceSignals]);
   }
 
-  private semanticRelations(occurrences: ReturnType<KnowledgeRepository["allOccurrenceRows"]>) {
+  private semanticRelations(
+    occurrences: ReturnType<KnowledgeRepository["allOccurrenceRows"]>,
+    labels: Map<string, string>,
+  ) {
     const vectors = this.repository.listEmbeddings("chunk", embeddingModel(), true);
-    const concepts = new Map(this.repository.listConcepts().map((concept) => [concept.id, concept]));
     const sums = new Map<string, { values: Float64Array; count: number }>();
     for (const occurrence of occurrences) {
       const vector = vectors.get(occurrence.chunkId);
@@ -318,7 +351,7 @@ export class SyncRunner {
     }
     const conceptVectors: ConceptVector[] = [...sums.entries()].map(([conceptId, entry]) => ({
       conceptId,
-      label: concepts.get(conceptId)?.label ?? conceptId,
+      label: labels.get(conceptId) ?? conceptId,
       vector: Float32Array.from(entry.values, (value) => value / entry.count),
     }));
     return buildSemanticEdges(conceptVectors);
