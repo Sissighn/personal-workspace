@@ -18,7 +18,7 @@ try {
   await access(modelPath);
 } catch {
   console.error(`Local speech model missing: ${modelPath}`);
-  console.error("Run the speech setup described in README.md, then restart JARVIS.");
+  console.error("Run the speech setup described in README.md, then restart Personal Workspace.");
   process.exit(1);
 }
 
@@ -33,7 +33,7 @@ const server = spawn(executable, [
   "--convert",
   // Keep in sync with the prompt in features/speech/server/whisper.ts, which overrides this
   // one per request. Names are what the model has no chance of guessing.
-  "--prompt", "Setayesh, JARVIS, Codex, ChatGPT, Notion, Ollama, Qwen, GitHub, TypeScript, Machine Learning, Reinforcement Learning",
+  "--prompt", "Setayesh, Personal Workspace, Codex, ChatGPT, Notion, Ollama, Qwen, GitHub, TypeScript, Machine Learning, Reinforcement Learning",
 ], { stdio: "inherit" });
 
 server.on("error", (error) => {
