@@ -23,7 +23,7 @@ import type { TodoItem, TodoStep } from "../../features/todos/types";
 import { databaseDirectory } from "../indexer/config";
 import { localTimeZone } from "./config";
 import { LocalActionError } from "./macos";
-import { spokenText } from "./text";
+import { safeSourceUrl, spokenText } from "./text";
 import { parseLocalDay } from "./zoned-time";
 
 const FILE_NAME = "todos.json";
@@ -84,6 +84,10 @@ function readTodo(value: unknown, index: number): TodoItem | null {
     category: readString(entry.category, MAX_CATEGORY),
     important: entry.important === true,
     due: normalizeDue(entry.due),
+    plannedFor: normalizeDue(entry.plannedFor),
+    captureText: readCapture(entry.captureText),
+    sourceUrl: safeSourceUrl(entry.sourceUrl),
+    planCalendarEventId: readString(entry.planCalendarEventId, 200),
     steps,
     done: entry.done === true,
     // A list written before hand-sorting existed keeps the order it was stored in.
@@ -93,6 +97,10 @@ function readTodo(value: unknown, index: number): TodoItem | null {
     calendarEventId: readString(entry.calendarEventId, 200),
     calendarLink: readString(entry.calendarLink, 400),
   };
+}
+
+function readCapture(value: unknown) {
+  return typeof value === "string" ? value.trim().slice(0, 1600) : "";
 }
 
 /** Keeps a stored due value in the two shapes the ordering understands. */
@@ -165,6 +173,9 @@ export type NewTodo = {
   category?: unknown;
   important?: unknown;
   steps?: unknown;
+  plannedFor?: unknown;
+  captureText?: unknown;
+  sourceUrl?: unknown;
 };
 
 export function addTodo(input: NewTodo) {
@@ -188,6 +199,9 @@ export function addTodo(input: NewTodo) {
     category: readString(input.category, MAX_CATEGORY),
     important: readBoolean(input.important),
     due: parseDue(input.due),
+    plannedFor: input.plannedFor ? patchedDue(input.plannedFor, "") : "",
+    captureText: readCapture(input.captureText),
+    sourceUrl: safeSourceUrl(input.sourceUrl),
     steps,
     done: false,
     // Renumbered on write; a new task goes in front, so it is visible in its group right away.
@@ -277,6 +291,7 @@ export function setDone(id: string, query: string, done: boolean, stepQuery = ""
 
 export type TodoPatch = {
   title?: unknown;
+  plannedFor?: unknown;
   /** `null` drops the deadline on purpose; anything unreadable is a mistake, not a removal. */
   due?: unknown;
   /**
@@ -317,10 +332,13 @@ export function updateTodo(id: string, query: string, patch: TodoPatch) {
   const title = patch.title === undefined ? todo.title : readString(patch.title, MAX_TITLE) || todo.title;
   // An exact deadline has no previous hour to keep: an emptied time field means no time.
   const due = patch.due === undefined ? todo.due : patchedDue(patch.due, patch.exact === true ? "" : todo.due);
+  const plannedFor = patch.plannedFor === undefined ? todo.plannedFor : patchedDue(patch.plannedFor, "");
   const updated: TodoItem = {
     ...todo,
     title,
     due,
+    plannedFor,
+    ...(plannedFor === todo.plannedFor ? {} : { planCalendarEventId: "" }),
     category: patch.category === undefined ? todo.category : readString(patch.category, MAX_CATEGORY),
     important: patch.important === undefined ? todo.important : readBoolean(patch.important),
     // A moved deadline is a different appointment, so the calendar link no longer describes it.
@@ -382,6 +400,15 @@ export function linkCalendarEvent(id: string, eventId: string, link: string) {
 }
 
 /** The spoken form of a deadline: a person says "morgen um 15 Uhr", not an ISO timestamp. */
+export function linkPlannedBlock(id: string, plannedFor: string, eventId: string) {
+  const todos = readTodos();
+  const todo = requireTodo(todos, id, "");
+  if (todo.plannedFor !== plannedFor) return todo;
+  const updated = { ...todo, planCalendarEventId: eventId };
+  writeTodos(todos.map((entry) => entry.id === id ? updated : entry));
+  return updated;
+}
+
 export function spokenDue(due: string, now = nowWallClock()) {
   return dueSentence(due, now);
 }
