@@ -1,12 +1,12 @@
 # Third-party notices
 
-JARVIS source code is provided under the [MIT License](./LICENSE). Third-party software, model weights, services, content, names, and trademarks remain subject to their respective licenses and terms.
+Personal Workspace source code is provided under the [MIT License](./LICENSE). Third-party software, model weights, services, content, names, and trademarks remain subject to their respective licenses and terms.
 
 ## Local AI components
 
 The following components are installed or downloaded by the user and are not committed to this repository:
 
-| Component | Use in JARVIS | Upstream license or terms |
+| Component | Use in Personal Workspace | Upstream license or terms |
 | --- | --- | --- |
 | Ollama | local model runtime | [MIT License](https://github.com/ollama/ollama/blob/main/LICENSE) for the open-source repository |
 | Qwen 3.5 4B for Ollama | local answer generation | the installed `qwen3.5:4b` model reports the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0); verify with `ollama show qwen3.5:4b --license` |
