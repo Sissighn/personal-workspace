@@ -761,6 +761,23 @@ export class KnowledgeRepository {
     }
   }
 
+  searchBestChunksBySource(matchExpression: string, limit: number) {
+    return (this.database.prepare(
+      `WITH matches AS MATERIALIZED (
+         SELECT f.chunk_id, c.source_id, bm25(chunks_fts, 0.0, 1.0, 4.0) AS text_rank
+         FROM chunks_fts f
+         JOIN content_chunks c ON c.id = f.chunk_id
+         JOIN notion_sources s ON s.id = c.source_id
+         JOIN notion_databases d ON d.id = s.database_id AND d.selected = 1
+         WHERE chunks_fts MATCH ?
+       ), ranked AS (
+         SELECT *, ROW_NUMBER() OVER (PARTITION BY source_id ORDER BY text_rank, chunk_id) AS source_rank
+         FROM matches
+       )
+       SELECT chunk_id FROM ranked WHERE source_rank = 1 ORDER BY text_rank, chunk_id LIMIT ?`,
+    ).all(matchExpression, limit) as Row[]).map((row) => text(row.chunk_id));
+  }
+
   // -- concepts -------------------------------------------------------------
 
   upsertConcept(concept: {
@@ -942,7 +959,7 @@ export class KnowledgeRepository {
     category: string;
     importance: number;
     occurrences: Array<{ chunkId: string; sourceId: string; snippet: string; confidence: number }>;
-  }>) {
+  }>, edges: ConceptEdge[] = []) {
     this.transaction(() => {
       this.database.exec("DELETE FROM relation_evidence");
       this.database.exec("DELETE FROM concept_relations");
@@ -973,6 +990,7 @@ export class KnowledgeRepository {
           insertOccurrence.run(concept.id, occurrence.chunkId, occurrence.sourceId, occurrence.snippet, occurrence.confidence);
         }
       }
+      this.insertRelations(edges);
     });
   }
 
@@ -1033,34 +1051,39 @@ export class KnowledgeRepository {
     this.transaction(() => {
       this.database.exec("DELETE FROM concept_relations");
       this.database.exec("DELETE FROM relation_evidence");
-      const insert = this.database.prepare(
-        `INSERT INTO concept_relations (source_concept_id, target_concept_id, type, weight, reason, evidence_count)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (source_concept_id, target_concept_id, type) DO UPDATE SET
-           weight = excluded.weight, reason = excluded.reason, evidence_count = excluded.evidence_count`,
-      );
-      for (const edge of edges) {
-        insert.run(edge.source, edge.target, edge.type, edge.weight, edge.reason, edge.evidenceCount);
-        const insertEvidence = this.database.prepare(
-          `INSERT OR IGNORE INTO relation_evidence (
-             source_concept_id, target_concept_id, relation_type, source_id, chunk_id, snippet, notion_url
-           ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        );
-        for (const evidence of edge.evidence ?? []) {
-          insertEvidence.run(edge.source, edge.target, edge.type, evidence.sourceId, evidence.chunkId, evidence.snippet, evidence.notionUrl);
-        }
-      }
+      this.insertRelations(edges);
     });
+  }
+
+  private insertRelations(edges: ConceptEdge[]) {
+    const insert = this.database.prepare(
+      `INSERT INTO concept_relations (source_concept_id, target_concept_id, type, weight, reason, evidence_count)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (source_concept_id, target_concept_id, type) DO UPDATE SET
+         weight = excluded.weight, reason = excluded.reason, evidence_count = excluded.evidence_count`,
+    );
+    for (const edge of edges) {
+      insert.run(edge.source, edge.target, edge.type, edge.weight, edge.reason, edge.evidenceCount);
+      const insertEvidence = this.database.prepare(
+        `INSERT OR IGNORE INTO relation_evidence (
+           source_concept_id, target_concept_id, relation_type, source_id, chunk_id, snippet, notion_url
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      );
+      for (const evidence of edge.evidence ?? []) {
+        insertEvidence.run(edge.source, edge.target, edge.type, evidence.sourceId, evidence.chunkId, evidence.snippet, evidence.notionUrl);
+      }
+    }
   }
 
   listRelations(): ConceptEdge[] {
     const evidenceByKey = new Map<string, RelationEvidence[]>();
-    for (const row of this.database.prepare("SELECT * FROM relation_evidence").all() as Row[]) {
+    for (const row of this.database.prepare(
+      "SELECT e.*, s.title AS source_title FROM relation_evidence e LEFT JOIN notion_sources s ON s.id = e.source_id",
+    ).all() as Row[]) {
       const key = `${text(row.source_concept_id)}\u0000${text(row.target_concept_id)}\u0000${text(row.relation_type)}`;
-      const source = this.getSource(text(row.source_id));
       evidenceByKey.set(key, [...(evidenceByKey.get(key) ?? []), {
         sourceId: text(row.source_id),
-        sourceTitle: source?.title ?? "Notion",
+        sourceTitle: optionalText(row.source_title) ?? "Notion",
         chunkId: optionalText(row.chunk_id),
         snippet: text(row.snippet),
         notionUrl: text(row.notion_url),
