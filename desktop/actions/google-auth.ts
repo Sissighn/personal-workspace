@@ -42,6 +42,7 @@ const TOKEN_REFRESH_MARGIN_MS = 60_000;
 
 let pending: PendingAuthorization | null = null;
 let lastAuthorizationError: string | null = null;
+let requiresNewLogin = false;
 
 function tokens() {
   return readSecret<StoredTokens>(TOKEN_FILE);
@@ -54,7 +55,7 @@ function tokens() {
 function assertAllowedScopes() {
   const offending = GOOGLE_SCOPES.find((scope) => GOOGLE_FORBIDDEN_SCOPE_PATTERN.test(scope));
   if (offending) {
-    throw new LocalActionError(`Die Berechtigung ${offending} darf JARVIS nicht anfragen.`, 500);
+    throw new LocalActionError(`Die Berechtigung ${offending} darf Personal Workspace nicht anfragen.`, 500);
   }
 }
 
@@ -115,7 +116,7 @@ async function loadAccountEmail(accessToken: string) {
 }
 
 async function handleCallback(url: URL) {
-  if (!pending) return callbackPage("Anmeldung abgelaufen", "Starte die Verbindung in JARVIS noch einmal.");
+  if (!pending) return callbackPage("Anmeldung abgelaufen", "Starte die Verbindung in Personal Workspace noch einmal.");
 
   const error = url.searchParams.get("error");
   const state = url.searchParams.get("state") ?? "";
@@ -137,7 +138,8 @@ async function handleCallback(url: URL) {
     const accountEmail = await loadAccountEmail(exchanged.accessToken);
     writeSecret(TOKEN_FILE, { ...exchanged, accountEmail });
     lastAuthorizationError = null;
-    return callbackPage("Google verbunden", "Du kannst dieses Fenster schließen und mit JARVIS weitersprechen.");
+    requiresNewLogin = false;
+    return callbackPage("Google verbunden", "Du kannst dieses Fenster schließen und mit Personal Workspace weitersprechen.");
   } catch (exchangeError) {
     lastAuthorizationError = exchangeError instanceof Error ? exchangeError.message : "Die Anmeldung ist fehlgeschlagen.";
     return callbackPage("Nicht verbunden", lastAuthorizationError);
@@ -191,6 +193,7 @@ export async function disconnect() {
   const stored = tokens();
   clearSecret(TOKEN_FILE);
   lastAuthorizationError = null;
+  requiresNewLogin = false;
   // Revoking is best effort; the local tokens are gone either way.
   if (stored?.refreshToken || stored?.accessToken) {
     await timedFetch(`${REVOKE_URL}?${new URLSearchParams({ token: stored.refreshToken || stored.accessToken })}`, {
@@ -207,6 +210,7 @@ export function connectionStatus() {
     configured: Boolean(googleClientId()),
     connected: Boolean(stored?.refreshToken || stored?.accessToken),
     authorizing: Boolean(pending),
+    needsReauthentication: requiresNewLogin || Boolean(stored && !stored.refreshToken && stored.expiresAt <= Date.now()),
     accountEmail: stored?.accountEmail,
     error: lastAuthorizationError ?? undefined,
   };
@@ -214,6 +218,7 @@ export function connectionStatus() {
 
 async function refreshTokens(stored: StoredTokens) {
   if (!stored.refreshToken) {
+    requiresNewLogin = true;
     throw new LocalActionError("Die Google-Anmeldung ist abgelaufen. Bitte verbinde Google neu.", 401);
   }
   const response = await timedFetch(TOKEN_URL, {
@@ -227,6 +232,7 @@ async function refreshTokens(stored: StoredTokens) {
   });
   const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
   if (!response.ok || typeof payload.access_token !== "string") {
+    if (payload.error === "invalid_grant") requiresNewLogin = true;
     throw new LocalActionError("Die Google-Anmeldung ist abgelaufen. Bitte verbinde Google neu.", 401);
   }
   const refreshed: StoredTokens = {
@@ -236,6 +242,7 @@ async function refreshTokens(stored: StoredTokens) {
     expiresAt: Date.now() + (typeof payload.expires_in === "number" ? payload.expires_in : 3600) * 1000,
   };
   writeSecret(TOKEN_FILE, refreshed);
+  requiresNewLogin = false;
   return refreshed;
 }
 
@@ -271,7 +278,7 @@ export async function googleRequest(
   }
   if (response.status === 403) {
     throw new LocalActionError(
-      "Die erteilte Google-Freigabe reicht dafür nicht. Verbinde das Konto in JARVIS noch einmal.",
+      "Die erteilte Google-Freigabe reicht dafür nicht. Verbinde das Konto in Personal Workspace noch einmal.",
       403,
     );
   }
