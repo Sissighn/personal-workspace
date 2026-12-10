@@ -27,7 +27,7 @@ async function notify(title: string, body: string) {
  */
 export async function notifyTodoDue(title: string, when: string, overdue: boolean) {
   return notify(
-    overdue ? "JARVIS · Überfällig" : "JARVIS · Aufgabe fällig",
+    overdue ? "Personal Workspace · Überfällig" : "Personal Workspace · Aufgabe fällig",
     when ? `${title} — ${when}` : title,
   );
 }
@@ -37,7 +37,7 @@ export async function notifyBriefingReady(date: string, itemCount: number) {
   if (window.localStorage.getItem(BRIEFING_NOTIFICATION_KEY) === date) return;
 
   const sent = await notify(
-    "JARVIS · Morning Tech Brief",
+    "Personal Workspace · Morning Tech Brief",
     `${itemCount} relevante ${itemCount === 1 ? "Meldung ist" : "Meldungen sind"} bereit.`,
   );
   if (sent) window.localStorage.setItem(BRIEFING_NOTIFICATION_KEY, date);
