@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 import test, { after } from "node:test";
 import { dueBadge, dueSentence, monthGrid, weekdayShort } from "../../features/todos/format";
 import { findTodo, findTodoOrStep, matchScore } from "../../features/todos/matching";
-import { orderTodos, todoCounts, todoUrgency } from "../../features/todos/ordering";
+import { manualOrder, moveTodoTo, orderTodos, seedOrder, todoCounts, todoUrgency } from "../../features/todos/ordering";
+import { nextWorkBlock, parseCapture, taskCalendarEntries, todaySuggestions } from "../../features/todos/planning";
 import { pendingReminders, reminderKey, reminderMoment, shiftWallClock } from "../../features/todos/reminders";
 import type { TodoItem } from "../../features/todos/types";
 
@@ -27,6 +28,7 @@ function todo(overrides: Partial<TodoItem> = {}): TodoItem {
     due: "",
     steps: [],
     done: false,
+    position: 0,
     createdAt: "2026-08-01T10:00:00.000Z",
     completedAt: "",
     calendarEventId: "",
@@ -74,7 +76,8 @@ test("overdue sorts to the top and finished work leaves the open list", () => {
     todo({ id: "overdue", title: "Steuererklärung", due: "2026-07-01" }),
   ];
 
-  assert.deepEqual(orderTodos(items, NOW).map((entry) => entry.id), [
+  // Nobody has dragged anything yet, so the deadlines hand out the order.
+  assert.deepEqual(seedOrder(items, NOW).map((entry) => entry.id), [
     "overdue",
     "today",
     "future",
@@ -91,7 +94,24 @@ test("an important task never pushes a running deadline out of sight", () => {
     todo({ id: "next-week", title: "Wichtig nächste Woche", due: "2026-08-20", important: true }),
   ];
 
-  assert.deepEqual(orderTodos(items, NOW).map((entry) => entry.id), ["tomorrow", "next-week"]);
+  assert.deepEqual(seedOrder(items, NOW).map((entry) => entry.id), ["tomorrow", "next-week"]);
+});
+
+test("the deadline picks the group, the hand-made order picks the place inside it", () => {
+  const items = [
+    todo({ id: "overdue", title: "Steuererklärung", due: "2026-07-01", position: 3 }),
+    todo({ id: "second-someday", title: "Später", position: 2 }),
+    todo({ id: "first-someday", title: "Zuerst", position: 1 }),
+    todo({ id: "today", title: "Heute", due: "2026-08-06T18:00", position: 0 }),
+  ];
+
+  // The dragged order rules inside a group, but no task is ever dragged past a missed deadline.
+  assert.deepEqual(orderTodos(items, NOW).map((entry) => entry.id), [
+    "overdue",
+    "today",
+    "first-someday",
+    "second-someday",
+  ]);
 });
 
 test("finds the task a spoken sentence means, and refuses the ones it does not", () => {
@@ -254,6 +274,74 @@ test("a deadline can be moved by voice and only disappears on purpose", async ()
   assert.equal(wholeDay.todo.due, "2027-05-02");
 });
 
+test("a hand-made order can move any task past any other one", () => {
+  const items = [
+    todo({ id: "first", position: 0 }),
+    todo({ id: "second", position: 1 }),
+    todo({ id: "third", position: 2, due: "2026-07-01" }),
+  ];
+
+  // The last card travels to the very top, even though its deadline would sort it there anyway.
+  const lifted = moveTodoTo(items, "third", "first", "before");
+  assert.deepEqual(lifted.map((entry) => entry.id), ["third", "first", "second"]);
+  assert.deepEqual(lifted.map((entry) => entry.position), [0, 1, 2]);
+
+  assert.deepEqual(moveTodoTo(items, "first", "third", "after").map((entry) => entry.id), ["second", "third", "first"]);
+  assert.deepEqual(moveTodoTo(items, "first", "third", "before").map((entry) => entry.id), ["second", "first", "third"]);
+  // A target that is gone parks the card at the end; dropping a card on itself changes nothing.
+  assert.deepEqual(moveTodoTo(items, "first", "gone", "before").map((entry) => entry.id), ["second", "third", "first"]);
+  assert.deepEqual(moveTodoTo(items, "first", "first", "after").map((entry) => entry.id), ["first", "second", "third"]);
+  // A list from an older version has no positions of its own and keeps the order it was stored in.
+  assert.deepEqual(manualOrder(items.map((entry) => ({ ...entry, position: 0 }))).map((e) => e.id), ["first", "second", "third"]);
+});
+
+test("the action layer stores the hand-made order and keeps it across reads", async () => {
+  for (const title of ["Ordnung A", "Ordnung B", "Ordnung C"]) await post("/todos/add", { title });
+
+  const before = await json<{ todos: TodoItem[] }>(post("/todos/list", { filter: "all" }));
+  const ids = new Map(before.todos.map((entry) => [entry.title, entry.id]));
+  const arranged = async () => {
+    const list = await json<{ todos: TodoItem[] }>(post("/todos/list", { filter: "all" }));
+    return manualOrder(list.todos).map((entry) => entry.title).filter((title) => title.startsWith("Ordnung"));
+  };
+  // A new task goes in front, so it is where the eye already is.
+  assert.deepEqual(await arranged(), ["Ordnung C", "Ordnung B", "Ordnung A"]);
+
+  const moved = await json<{ summary: string }>(post("/todos/reorder", {
+    id: ids.get("Ordnung C"),
+    targetId: ids.get("Ordnung A"),
+    place: "before",
+  }));
+  assert.match(moved.summary, /„Ordnung C“ steht jetzt an einer anderen Stelle\./u);
+  assert.deepEqual(await arranged(), ["Ordnung B", "Ordnung C", "Ordnung A"]);
+
+  await post("/todos/reorder", { query: "Ordnung C", targetId: ids.get("Ordnung A"), place: "after" });
+  assert.deepEqual(await arranged(), ["Ordnung B", "Ordnung A", "Ordnung C"]);
+
+  // A neighbour that no longer exists is a mistake, not a silent move to the end.
+  const gone = await post("/todos/reorder", { id: ids.get("Ordnung B"), targetId: "weg", place: "before" });
+  assert.equal(gone.status, 404);
+  assert.deepEqual(await arranged(), ["Ordnung B", "Ordnung A", "Ordnung C"]);
+});
+
+test("the edit form names the whole deadline, a spoken sentence only moves the day", async () => {
+  await post("/todos/add", { title: "Zahnarzt", due: "2027-06-10T09:30" });
+
+  // Spoken: "verschieb das auf den 11." says nothing about the hour, so the hour stays.
+  const spoken = await json<{ todo: TodoItem }>(post("/todos/update", { query: "Zahnarzt", due: "2027-06-11" }));
+  assert.equal(spoken.todo.due, "2027-06-11T09:30");
+
+  // The form sends both fields, so an emptied time field really clears the time.
+  const edited = await json<{ todo: TodoItem }>(
+    post("/todos/update", { query: "Zahnarzt", due: "2027-06-11", exact: true }),
+  );
+  assert.equal(edited.todo.due, "2027-06-11");
+
+  const renamed = await json<{ todo: TodoItem }>(post("/todos/update", { query: "Zahnarzt", title: "Zahnarzt Kontrolle" }));
+  assert.equal(renamed.todo.title, "Zahnarzt Kontrolle");
+  assert.equal(renamed.todo.due, "2027-06-11");
+});
+
 test("a task without a date never lands in the calendar by accident", async () => {
   await post("/todos/add", { title: "Bücher sortieren" });
 
@@ -262,4 +350,55 @@ test("a task without a date never lands in the calendar by accident", async () =
   assert.equal((await response.json() as { code: string }).code, "missing_due");
   // And without the confirmation it does not even get that far.
   assert.equal((await post("/todos/calendar", { query: "Bücher sortieren" })).status, 428);
+});
+
+test("quick capture keeps the original thought and extracts explicit preparation steps", () => {
+  const text = "Antrag abgeben, vorher Zeugnis raussuchen\nAnhang prüfen";
+  assert.deepEqual(parseCapture(text), {
+    title: "Antrag abgeben", steps: ["Zeugnis raussuchen", "Anhang prüfen"], captureText: text,
+  });
+});
+
+test("work dates persist independently of deadlines and appear on the right calendar days", async () => {
+  const { todo: created } = await json<{ todo: TodoItem }>(post("/todos/add", {
+    title: "Planung unabhängig von der Abgabe",
+    due: "2026-08-08",
+    plannedFor: "2026-08-06",
+    sourceUrl: "https://www.notion.so/example",
+  }));
+  const { todo: changed } = await json<{ todo: TodoItem }>(post("/todos/update", {
+    id: created.id, plannedFor: "2026-08-06T15:00",
+  }));
+  assert.equal(changed.due, "2026-08-08");
+  assert.equal(changed.plannedFor, "2026-08-06T15:00");
+  assert.equal(changed.sourceUrl, "https://www.notion.so/example");
+  assert.deepEqual(taskCalendarEntries([changed], NOW).map((entry) => [entry.source, entry.day]), [
+    ["todo", "2026-08-08"], ["plan", "2026-08-06"],
+  ]);
+  assert.equal(todaySuggestions([todo(), changed], NOW)[0].id, changed.id);
+  const { todo: cleared } = await json<{ todo: TodoItem }>(post("/todos/update", { id: created.id, plannedFor: null }));
+  assert.equal(cleared.plannedFor, "");
+  assert.equal(cleared.due, created.due);
+});
+
+test("a work block avoids busy and overnight events, work already planned, and the deadline", () => {
+  const day = "2026-08-06";
+  const event = { id: "busy", title: "Termin", link: "", overdue: false, source: "google" as const };
+  const events = [
+    { ...event, day: "2026-08-05", time: "22:00", end: day + "T09:30" },
+    { ...event, day, time: "09:30", end: day + "T10:00", source: "plan" as const },
+    { ...event, day, time: "10:00", end: day + "T12:00", busy: false },
+  ];
+  assert.equal(nextWorkBlock(day, day + "T08:30", events), day + "T10:00");
+  assert.equal(nextWorkBlock(day, day + "T08:30", events, day + "T10:15"), "");
+  assert.equal(nextWorkBlock(day, day + "T08:30", [{ ...event, day, time: "" }]), "");
+});
+
+test("map thoughts are stored locally with their source and newlines", async () => {
+  const thought = { text: "Idee\nWeiterdenken", url: "https://www.notion.so/example" };
+  const saved = await post("/thoughts", thought);
+  assert.equal(saved.status, 200);
+  const response = await handleLocalActionRequest(new Request("http://127.0.0.1:4318/api/local/thoughts"));
+  const body = await response.json() as { thoughts: Array<typeof thought> };
+  assert.deepEqual(body.thoughts.map(({ text, url }) => ({ text, url })), [thought]);
 });
