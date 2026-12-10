@@ -53,7 +53,7 @@ function stopLocalPlayback() {
   activeSources = new Set();
 }
 
-/** Interrupting JARVIS is a normal act, not a failure the panel should report. */
+/** Interrupting Personal Workspace is a normal act, not a failure the panel should report. */
 function isInterruption(error: unknown) {
   return error instanceof DOMException && error.name === "AbortError";
 }
