@@ -27,6 +27,8 @@ type CalendarEvent = {
   start?: CalendarTime;
   end?: CalendarTime;
   htmlLink?: string;
+  transparency?: string;
+  status?: string;
 };
 
 export type AgendaRange = "today" | "tomorrow" | "week";
@@ -128,6 +130,8 @@ export type RangeEvent = {
   day: string;
   /** Empty for an all-day event. */
   time: string;
+  end?: string;
+  busy: boolean;
   link: string;
 };
 
@@ -147,14 +151,18 @@ export async function listRange(fromDay: string, untilDay: string): Promise<Rang
   })}`) as { items?: Array<CalendarEvent & { id?: string }> } | null;
 
   return (payload?.items ?? []).flatMap((event) => {
+    if (event.status === "cancelled") return [];
     const allDay = Boolean(event.start?.date);
     const start = allDay ? new Date(`${event.start?.date}T12:00:00Z`) : new Date(event.start?.dateTime ?? "");
     if (Number.isNaN(start.getTime())) return [];
+    const end = event.end?.dateTime ? new Date(event.end.dateTime) : undefined;
     return [{
       id: spokenText(event.id, 200) || `${event.start?.date ?? event.start?.dateTime}`,
       title: spokenText(event.summary) || "Termin ohne Titel",
       day: allDay ? (event.start?.date ?? "") : zonedDay(start),
       time: allDay ? "" : zonedClock(start),
+      end: allDay ? event.end?.date : end && !Number.isNaN(end.getTime()) ? zonedWallClock(end) : undefined,
+      busy: event.transparency !== "transparent",
       link: spokenText(event.htmlLink, 400),
     }];
   });
