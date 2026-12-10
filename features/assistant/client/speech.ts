@@ -1,6 +1,6 @@
 /**
  * Spoken answers through the macOS system voices the browser exposes. Everything stays
- * on this Mac, and `cancel()` stops JARVIS mid-sentence whenever the user takes over.
+ * on this Mac, and `cancel()` stops Personal Workspace mid-sentence whenever the user takes over.
  */
 import type { VoiceSettings } from "../types";
 
