@@ -31,11 +31,15 @@ export class KnowledgeService {
     if (this.repositoryInstance) return this.repositoryInstance;
     try {
       this.database = openKnowledgeDatabase(this.path);
-      this.repositoryInstance = new KnowledgeRepository(this.database);
-      this.runnerInstance = new SyncRunner(this.repositoryInstance);
+      const repository = new KnowledgeRepository(this.database);
+      const runner = new SyncRunner(repository);
+      runner.upgradeStoredConcepts();
+      this.repositoryInstance = repository;
+      this.runnerInstance = runner;
       this.startupError = null;
-      return this.repositoryInstance;
+      return repository;
     } catch (error) {
+      this.close();
       this.startupError = error instanceof Error ? error.message : "Der lokale Index konnte nicht geöffnet werden.";
       throw error;
     }
@@ -67,7 +71,7 @@ export class KnowledgeService {
       const status: NotionStatus = {
         configured: true,
         connected: true,
-        botName: typeof user.name === "string" ? user.name : "Jarvis",
+        botName: typeof user.name === "string" ? user.name : "Personal Workspace",
         workspaceName: typeof bot?.workspace_name === "string" ? bot.workspace_name : null,
       };
       this.notionStatusCache = { value: status, expiresAt: Date.now() + NOTION_STATUS_TTL_MS };
