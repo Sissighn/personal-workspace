@@ -1,6 +1,6 @@
 # Architecture
 
-JARVIS is organized by product feature rather than framework primitive. Each feature owns its domain types and implementation, while `app/` remains a thin routing layer.
+Personal Workspace is organized by product feature rather than framework primitive. Each feature owns its domain types and implementation, while `app/` remains a thin routing layer.
 
 ## Design principles
 
@@ -215,7 +215,7 @@ A third boundary sits below the catalogue: capability, not wording, decides what
 ## macOS runtime
 
 ```text
-JARVIS.app
+Personal Workspace.app
    │
    ├── Tauri process ──► window + menu bar + ⌘⇧J + autostart
    │        │
