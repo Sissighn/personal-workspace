@@ -12,7 +12,7 @@ function indexerBaseUrl() {
 function desktopRequired() {
   return Response.json(
     {
-      error: "Der lokale Wissensindex ist nur in der JARVIS-Desktop-App verfügbar.",
+      error: "Der lokale Wissensindex ist nur in der Personal Workspace-Desktop-App verfügbar.",
       code: "desktop_required",
     },
     { status: 503, headers: { "Cache-Control": "no-store" } },
