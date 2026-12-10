@@ -85,7 +85,7 @@ export function NotionSetupDialog({
             <span>{notionStatus.connected ? `${notionStatus.workspaceName || "Notion Workspace"} · nur lesend · lokal auf diesem Mac` : "Dein Token bleibt ausschließlich lokal auf diesem MacBook."}</span></div>
         </div>
 
-        {!indexAvailable ? <p className="setup-error">Der lokale Index ist momentan nicht erreichbar. Starte JARVIS erneut und versuche es noch einmal.</p> : null}
+        {!indexAvailable ? <p className="setup-error">Der lokale Index ist momentan nicht erreichbar. Starte Personal Workspace erneut und versuche es noch einmal.</p> : null}
 
         {notionStatus.connected ? <>
           <div className="connected-summary">
@@ -131,8 +131,8 @@ export function NotionSetupDialog({
             {!models?.embeddingModelAvailable ? <button className="secondary-action" onClick={onInstallEmbeddingModel} disabled={models?.pulling}>{models?.pulling ? "MODELL WIRD GELADEN …" : "EMBEDDING-MODELL INSTALLIEREN"}</button> : null}
           </section>
         </> : <ol className="setup-steps">
-          <li><span className="setup-number">01</span><div><strong>Interne Integration anlegen</strong><p>Erstelle in Notion eine Integration namens JARVIS mit Leserechten.</p></div></li>
-          <li><span className="setup-number">02</span><div><strong>Datenbanken freigeben</strong><p>Teile nur die Datenbanken, die JARVIS lokal indexieren darf.</p></div></li>
+          <li><span className="setup-number">01</span><div><strong>Interne Integration anlegen</strong><p>Erstelle in Notion eine Integration namens Personal Workspace mit Leserechten.</p></div></li>
+          <li><span className="setup-number">02</span><div><strong>Datenbanken freigeben</strong><p>Teile nur die Datenbanken, die Personal Workspace lokal indexieren darf.</p></div></li>
           <li><span className="setup-number">03</span><div><strong>Token lokal eintragen</strong><pre>NOTION_ACCESS_TOKEN=secret_dein_token</pre></div></li>
         </ol>}
 
