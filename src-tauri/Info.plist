@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>JARVIS nimmt deine Sprache nur nach einem Klick auf das Mikrofon auf und wandelt sie lokal auf diesem Mac in Text um.</string>
+  <string>Personal Workspace nimmt deine Sprache nur nach einem Klick auf das Mikrofon auf und wandelt sie lokal auf diesem Mac in Text um.</string>
 </dict>
 </plist>
