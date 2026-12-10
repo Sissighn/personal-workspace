@@ -14,7 +14,7 @@ function localBaseUrl() {
 function desktopRequired() {
   return Response.json(
     {
-      error: "Aktionen auf diesem Mac sind nur in der lokalen JARVIS-App verfügbar.",
+      error: "Aktionen auf diesem Mac sind nur in der lokalen Personal Workspace-App verfügbar.",
       code: "desktop_required",
     },
     { status: 503, headers: { "Cache-Control": "no-store" } },
