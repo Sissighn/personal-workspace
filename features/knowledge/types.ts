@@ -1,5 +1,7 @@
 /** Shared data contracts for the local, concept-based Notion knowledge index. */
 
+export type SavedThought = { id: string; text: string; url: string };
+
 export type NotionStatus = {
   configured: boolean;
   connected: boolean;
@@ -234,6 +236,14 @@ export type RetrievedChunk = {
   blockId: string | null;
   score: number;
   matchedTerms: string[];
+};
+
+export type KnowledgeSourceHit = {
+  sourceId: string;
+  title: string;
+  context: string;
+  snippet: string;
+  url: string;
 };
 
 export type KnowledgeSearchResponse = {
