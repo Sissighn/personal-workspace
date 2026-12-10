@@ -84,10 +84,13 @@ function snippet(text: string, label: string) {
   return `${start ? "…" : ""}${clean.slice(start, end)}${end < clean.length ? "…" : ""}`;
 }
 
-/** Returns at most `limit` concepts, each backed by one or more real chunks. */
-export function extractCorpusConcepts(chunks: TermChunk[], limit = 100): ExtractedConcept[] {
+export const MAX_CORPUS_CONCEPTS = 256;
+
+/** Keeps the index selective while giving larger collections more room for evidenced concepts. */
+export function extractCorpusConcepts(chunks: TermChunk[], limit?: number): ExtractedConcept[] {
   const candidates = new Map<string, Candidate>();
-  const sourceCount = new Set(chunks.map((chunk) => chunk.sourceId)).size || 1;
+  const sourceCount = new Set(chunks.map((chunk) => chunk.sourceId)).size;
+  const budget = limit ?? Math.min(MAX_CORPUS_CONCEPTS, sourceCount * 2 + Math.ceil(Math.sqrt(chunks.length)));
 
   for (const chunk of chunks) {
     const heading = chunk.headingPath.trim();
@@ -144,7 +147,7 @@ export function extractCorpusConcepts(chunks: TermChunk[], limit = 100): Extract
   const sourceQuota = new Map<string, number>();
   const selected: Array<{ candidate: Candidate; score: number }> = [];
   for (const entry of scored.sort((left, right) => right.score - left.score || left.candidate.normalized.localeCompare(right.candidate.normalized, "de"))) {
-    if (selected.length >= limit) break;
+    if (selected.length >= budget) break;
     const eligible = [...entry.candidate.sources].some((sourceId) => (sourceQuota.get(sourceId) ?? 0) < 40);
     if (!eligible) continue;
     selected.push(entry);
