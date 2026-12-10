@@ -67,6 +67,7 @@ export type GoogleConnectionStatus = {
   connected: boolean;
   authorizing: boolean;
   accountEmail?: string;
+  needsReauthentication?: boolean;
   error?: string;
 };
 
