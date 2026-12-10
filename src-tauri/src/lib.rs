@@ -58,7 +58,7 @@ fn toggle_main_window<R: Runtime>(app: &AppHandle<R>) {
 
 fn configure_tray(app: &tauri::App) -> tauri::Result<()> {
     let tray_icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png"))?;
-    let open = MenuItem::with_id(app, "open", "JARVIS öffnen", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Personal Workspace öffnen", true, None::<&str>)?;
     let enabled = !cfg!(debug_assertions) && app.autolaunch().is_enabled().unwrap_or(false);
     let autostart = CheckMenuItem::with_id(
         app,
@@ -69,14 +69,20 @@ fn configure_tray(app: &tauri::App) -> tauri::Result<()> {
         None::<&str>,
     )?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "JARVIS beenden", true, None::<&str>)?;
+    let quit = MenuItem::with_id(
+        app,
+        "quit",
+        "Personal Workspace beenden",
+        true,
+        None::<&str>,
+    )?;
     let menu = Menu::with_items(app, &[&open, &autostart, &separator, &quit])?;
     let autostart_item = autostart.clone();
 
     TrayIconBuilder::with_id("jarvis-tray")
         .icon(tray_icon)
         .icon_as_template(true)
-        .tooltip("JARVIS")
+        .tooltip("Personal Workspace")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {
@@ -237,7 +243,7 @@ fn spawn_speech_service(app_data: &PathBuf) -> Option<SystemChild> {
       // Keep in sync with scripts/start-whisper-server.mjs and the per-request prompt in
       // features/speech/server/whisper.ts. Names are what the model cannot guess.
       "--prompt",
-      "Setayesh, JARVIS, Codex, ChatGPT, Notion, Ollama, Qwen, GitHub, TypeScript, Machine Learning, Reinforcement Learning",
+      "Setayesh, Personal Workspace, Codex, ChatGPT, Notion, Ollama, Qwen, GitHub, TypeScript, Machine Learning, Reinforcement Learning",
     ])
     .stdin(Stdio::null())
     .stdout(output)
@@ -475,7 +481,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building JARVIS");
+        .expect("error while building Personal Workspace");
 
     app.run(|app, event| match event {
         RunEvent::Exit => stop_runtime_processes(app),
