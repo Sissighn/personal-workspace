@@ -78,7 +78,7 @@ export async function getWeather(force = false): Promise<WeatherPayload> {
     const response = await fetch(`https://api.open-meteo.com/v1/forecast?${parameters}`, {
       signal: controller.signal,
       cache: "no-store",
-      headers: { "User-Agent": "JARVIS-local-weather/0.1" },
+      headers: { "User-Agent": "Personal-Workspace-local-weather/0.1" },
     });
     if (!response.ok) throw new Error(`Open-Meteo antwortet mit HTTP ${response.status}.`);
 
