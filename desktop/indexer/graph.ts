@@ -6,6 +6,7 @@ import {
   rootEdges,
   sizeConceptNodes,
 } from "@/features/knowledge/graph-layout";
+import { MAX_CORPUS_CONCEPTS } from "@/features/knowledge/term-extraction";
 import { limitEdgesPerConcept } from "@/features/knowledge/relations";
 import type { ConceptEdge, ConceptNode, KnowledgeGraph } from "@/features/knowledge/types";
 import type { KnowledgeRepository } from "./db/repository";
@@ -51,7 +52,7 @@ export function buildKnowledgeGraph(repository: KnowledgeRepository, filters: Gr
     .sort((left, right) => right.importance - left.importance
       || right.sourceCount - left.sourceCount
       || right.occurrenceCount - left.occurrenceCount)
-    .slice(0, 100);
+    .slice(0, MAX_CORPUS_CONCEPTS);
 
   const visibleIds = new Set(nodes.map((node) => node.id));
   const relations = repository.listRelations()
