@@ -58,7 +58,7 @@ export function renderMapFrame({
   const center = mapSceneCenter(width, height);
   // The same slow breath the core sphere uses, so the graph never sits perfectly still.
   const breathing = reducedMotion ? 1 : 1 + Math.sin(time * 1.2) * 0.018;
-  const radius = Math.max(120, Math.min(width * 0.68, height * 0.72, 720)) * breathing;
+  const radius = Math.max(120, Math.min(width * 0.74, height * 0.78, 780)) * breathing;
   simulation.radius = radius;
   stepForceSimulation(simulation, nodes, reducedMotion);
 
