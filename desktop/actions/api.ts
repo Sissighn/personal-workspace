@@ -666,7 +666,7 @@ async function handleBrowserRoute(route: string, body: Record<string, unknown>) 
 
 export async function handleLocalActionRequest(request: Request): Promise<Response> {
   if (!isTrustedCaller(request)) {
-    return failure("Diese Anfrage kommt nicht aus der lokalen JARVIS-App.", 403, "forbidden_origin");
+    return failure("Diese Anfrage kommt nicht aus der lokalen Personal Workspace-App.", 403, "forbidden_origin");
   }
 
   const url = new URL(request.url);
