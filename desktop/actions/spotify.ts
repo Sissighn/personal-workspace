@@ -120,7 +120,7 @@ async function loadProfile(accessToken: string) {
 }
 
 async function handleCallback(url: URL) {
-  if (!pending) return callbackPage("Anmeldung abgelaufen", "Starte die Verbindung in JARVIS noch einmal.");
+  if (!pending) return callbackPage("Anmeldung abgelaufen", "Starte die Verbindung in Personal Workspace noch einmal.");
 
   const error = url.searchParams.get("error");
   const state = url.searchParams.get("state") ?? "";
@@ -142,7 +142,7 @@ async function handleCallback(url: URL) {
     const profile = await loadProfile(exchanged.accessToken);
     writeSecret(TOKEN_FILE, { ...exchanged, ...profile });
     lastAuthorizationError = null;
-    return callbackPage("Spotify verbunden", "Du kannst dieses Fenster schließen und mit JARVIS weitersprechen.");
+    return callbackPage("Spotify verbunden", "Du kannst dieses Fenster schließen und mit Personal Workspace weitersprechen.");
   } catch (exchangeError) {
     lastAuthorizationError = exchangeError instanceof Error ? exchangeError.message : "Die Anmeldung ist fehlgeschlagen.";
     return callbackPage("Nicht verbunden", lastAuthorizationError);
