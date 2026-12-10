@@ -33,6 +33,10 @@ export type NewTodoInput = {
   due?: string;
   category?: string;
   important?: boolean;
+  steps?: string[];
+  plannedFor?: string | null;
+  captureText?: string;
+  sourceUrl?: string;
 };
 
 export async function createTodo(input: NewTodoInput, signal?: AbortSignal) {
@@ -55,10 +59,22 @@ export async function setStepDone(id: string, stepId: string, done: boolean, sig
  * A change to one field of an existing to-do. `due: null` is the one way to drop a deadline on
  * purpose; the action layer rejects an unreadable date instead of quietly clearing it.
  */
-export type TodoPatchInput = Omit<Partial<NewTodoInput>, "due"> & { due?: string | null };
+export type TodoPatchInput = Omit<Partial<NewTodoInput>, "due"> & {
+  due?: string | null;
+  /** The panel names day and hour together, so an emptied time field really clears the time. */
+  exact?: boolean;
+};
 
 export async function patchTodo(id: string, patch: TodoPatchInput, signal?: AbortSignal) {
   return post<{ todo: TodoItem }>("/todos/update", { id, ...patch }, signal);
+}
+
+/**
+ * A hand-made move: the to-do lands directly before or after the one it was dropped on. An empty
+ * `targetId` moves it to the end of the list.
+ */
+export async function moveTodo(id: string, targetId: string, place: "before" | "after", signal?: AbortSignal) {
+  return post<{ todo: TodoItem }>("/todos/reorder", { id, targetId, place }, signal);
 }
 
 /** The click on the second, explicit delete button is the confirmation the action layer demands. */
@@ -74,8 +90,8 @@ export async function clearCompletedTodos(signal?: AbortSignal) {
   return post<{ cleared: number }>("/todos/clear-completed", { confirmed: true }, signal);
 }
 
-export async function sendTodoToCalendar(id: string, signal?: AbortSignal) {
-  return post<{ todo: TodoItem; description: string }>("/todos/calendar", { id, confirmed: true }, signal);
+export async function sendTodoToCalendar(id: string, signal?: AbortSignal, plannedFor?: string) {
+  return post<{ todo: TodoItem; description: string }>("/todos/calendar", { id, confirmed: true, plannedFor }, signal);
 }
 
 /** Google Calendar entries for the visible month; an unconnected account is an empty month. */
