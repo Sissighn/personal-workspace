@@ -1,3 +1,13 @@
+export function safeSourceUrl(value: unknown) {
+  if (typeof value !== "string" || value.length > 2000) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Text that arrives from a connected account ends up in a spoken sentence. It has to stay a
  * single clean line: control and formatting characters, line breaks, and unbounded length all
