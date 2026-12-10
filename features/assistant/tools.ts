@@ -453,7 +453,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
     target: "local",
     path: "/todos/add",
     label: "Aufgabe hinzufügen",
-    description: "Verwenden, wenn etwas auf die To-do-Liste, Aufgabenliste oder Merkliste soll, zum Beispiel „füg zu meiner To-do-Liste hinzu, dass ich einen Urlaub planen muss“."
+    description: "Verwenden, wenn etwas als Aufgabe festgehalten werden soll, etwa „Merk als Aufgabe: Antrag abgeben, vorher Zeugnis raussuchen“ oder „Füg zu meiner To-do-Liste hinzu, dass ich einen Urlaub planen muss“."
       + " title enthält die Aufgabe als kurze Tätigkeit ohne Füllwörter, also „Urlaub planen“."
       + " due bleibt leer, wenn kein Zeitpunkt genannt wurde; eine Aufgabe ohne Datum ist völlig normal und bleibt einfach offen.",
     parameters: {
