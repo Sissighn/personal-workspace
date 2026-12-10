@@ -86,7 +86,7 @@ async function fetchText(url: string, timeoutMs = 6500) {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: { "User-Agent": "JARVIS-local-briefing/0.1" },
+      headers: { "User-Agent": "Personal-Workspace-local-briefing/0.1" },
       cache: "no-store",
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
