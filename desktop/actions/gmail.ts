@@ -73,7 +73,7 @@ const CHARSET_ALIASES: Record<string, BufferEncoding> = {
 export async function gmailCall(path: string, method: HttpMethod = "GET", body?: unknown) {
   const allowed = ALLOWED_ENDPOINTS.some((entry) => entry.method === method && entry.pattern.test(path));
   if (!allowed) {
-    throw new LocalActionError(`JARVIS darf ${method} ${path.split("?")[0]} bei Gmail nicht aufrufen.`, 403);
+    throw new LocalActionError(`Personal Workspace darf ${method} ${path.split("?")[0]} bei Gmail nicht aufrufen.`, 403);
   }
   return googleRequest(`${API_BASE_URL}${path}`, {
     method,
