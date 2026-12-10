@@ -75,7 +75,7 @@ export function renderCoreFrame({
 }: CoreFrameOptions) {
   const cx = width / 2;
   const cy = height / 2 - Math.min(12, height * 0.02);
-  const baseRadius = Math.min(width, height) * (width < 720 ? 0.34 : 0.37);
+  const baseRadius = Math.min(width, height) * (width < 720 ? 0.38 : 0.41);
   const speechLevel = state === "speaking" ? Math.max(0, Math.min(1, speechActivity)) : 0;
   const speechMotion = speechLevel * speechLevel * (3 - 2 * speechLevel);
   const statePulse = state === "listening" ? 1.07 : state === "thinking" ? 0.95 : 1;
