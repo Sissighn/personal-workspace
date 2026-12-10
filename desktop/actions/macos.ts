@@ -39,7 +39,7 @@ async function osascript(script: string) {
     const message = error instanceof Error ? error.message : "";
     if (/-1743|not authori[sz]ed|nicht berechtigt/i.test(message)) {
       throw new LocalActionError(
-        "macOS hat die Automatisierung nicht erlaubt. Erlaube JARVIS die Steuerung in den Systemeinstellungen unter Datenschutz und Sicherheit.",
+        "macOS hat die Automatisierung nicht erlaubt. Erlaube Personal Workspace die Steuerung in den Systemeinstellungen unter Datenschutz und Sicherheit.",
         403,
       );
     }
