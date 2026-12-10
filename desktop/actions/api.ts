@@ -9,6 +9,8 @@ import { LOCAL_ACTION_PREFIX, allowedApps } from "./config";
 import * as gmail from "./gmail";
 import * as google from "./google-auth";
 import * as calendar from "./google-calendar";
+import { WORK_BLOCK_MINUTES } from "../../features/todos/planning";
+import { addThought, readThoughts } from "./thoughts";
 import {
   changeSystemVolume,
   emptyTrash,
@@ -456,6 +458,8 @@ function remainingHint(now: string) {
   return ` Offen sind noch ${open} ${open === 1 ? "Aufgabe" : "Aufgaben"}.`;
 }
 
+const exportingWorkBlocks = new Set<string>();
+
 async function handleTodoRoute(route: string, body: Record<string, unknown>) {
   if (!route.startsWith("/todos/")) return null;
   const id = readString(body.id, 80);
@@ -472,6 +476,9 @@ async function handleTodoRoute(route: string, body: Record<string, unknown>) {
       category: body.category,
       important: body.important,
       steps: body.steps,
+      plannedFor: body.plannedFor,
+      captureText: body.captureText,
+      sourceUrl: body.sourceUrl,
     });
     const now = todos.nowWallClock();
     const when = todos.spokenDue(created.due, now);
@@ -525,6 +532,7 @@ async function handleTodoRoute(route: string, body: Record<string, unknown>) {
       ...(body.due === undefined ? {} : { due: body.due, exact: body.exact === true }),
       ...(body.category === undefined ? {} : { category: body.category }),
       ...(body.important === undefined ? {} : { important: body.important }),
+      ...(body.plannedFor === undefined ? {} : { plannedFor: body.plannedFor }),
     });
 
     const now = todos.nowWallClock();
@@ -585,6 +593,23 @@ async function handleTodoRoute(route: string, body: Record<string, unknown>) {
       return failure("Diese Aktion braucht eine ausdrückliche Bestätigung.", 428, "confirmation_required");
     }
     const todo = todos.getTodo(id, query);
+    if (typeof body.plannedFor === "string") {
+      const plannedFor = body.plannedFor;
+      if (plannedFor !== todo.plannedFor || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(plannedFor)) {
+        return failure("Der Arbeitsblock braucht einen aktuellen Plan mit Uhrzeit.", 409, "plan_changed");
+      }
+      if (todo.planCalendarEventId || exportingWorkBlocks.has(todo.id)) {
+        return failure("Dieser Arbeitsblock ist bereits im Kalender oder wird gerade eingetragen.", 409, "already_exported");
+      }
+      exportingWorkBlocks.add(todo.id);
+      try {
+        const created = await calendar.createEvent({ title: todo.title, start: plannedFor, duration: WORK_BLOCK_MINUTES, location: "" });
+        const linked = todos.linkPlannedBlock(todo.id, plannedFor, created.eventId);
+        return json({ ok: true, summary: "Der Arbeitsblock steht im Google-Kalender.", todo: linked, ...created });
+      } finally {
+        exportingWorkBlocks.delete(todo.id);
+      }
+    }
     if (!todo.due) {
       return failure(
         `„${todo.title}“ hat noch kein Datum. Nenne zuerst einen Tag für die Aufgabe.`,
@@ -651,8 +676,10 @@ export async function handleLocalActionRequest(request: Request): Promise<Respon
 
   try {
     if (route === "/status" && method === "GET") return json(status());
+    if (route === "/thoughts" && method === "GET") return json({ thoughts: readThoughts() });
 
     const body = await readBody(request);
+    if (route === "/thoughts" && method === "POST") return json({ thoughts: addThought(body.text, body.url) });
     return await handleMacRoute(route, body)
       ?? await handleSpeechRoute(route, body)
       ?? await handleSpotifyRoute(route, body)
