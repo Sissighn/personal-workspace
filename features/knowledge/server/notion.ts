@@ -87,7 +87,7 @@ export async function getNotionConnectionStatus() {
   return {
     configured: true,
     connected: true,
-    botName: stringValue(user.name) || "Jarvis",
+    botName: stringValue(user.name) || "Personal Workspace",
     workspaceName: stringValue(bot?.workspace_name) || null,
   };
 }
