@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "JARVIS",
+  "productName": "Personal Workspace",
   "version": "0.1.0",
   "identifier": "com.sissighn.jarvis",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "JARVIS",
+        "title": "Personal Workspace",
         "width": 1440,
         "height": 900,
         "minWidth": 780,
@@ -34,8 +34,8 @@
     "active": true,
     "targets": ["app", "dmg"],
     "category": "Productivity",
-    "shortDescription": "Local-first personal knowledge interface",
-    "longDescription": "A private macOS interface for Notion knowledge, local AI answers, voice input, weather, and focused technology briefings.",
+    "shortDescription": "Local-first personal planning",
+    "longDescription": "A local-first macOS app for capturing thoughts, organizing tasks, and planning your day.",
     "externalBin": ["binaries/jarvis-server"],
     "icon": [
       "icons/32x32.png",
