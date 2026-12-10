@@ -213,7 +213,7 @@ async function speakThroughSystem(text: string, voiceName: string, rate: number)
 
 /**
  * The interface plays what this returns chunk by chunk, which is what keeps the pause before
- * JARVIS starts speaking short even when the whole answer takes seconds to generate.
+ * Personal Workspace starts speaking short even when the whole answer takes seconds to generate.
  */
 export async function speakStream(
   rawText: string,
