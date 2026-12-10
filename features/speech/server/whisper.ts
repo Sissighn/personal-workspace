@@ -65,7 +65,7 @@ export async function transcribeAudio(audio: File): Promise<SpeechTranscript> {
   body.append("temperature", "0.0");
   body.append("temperature_inc", "0.2");
   // Keep in sync with the service default in scripts/start-whisper-server.mjs.
-  body.append("prompt", "Setayesh, JARVIS, Codex, ChatGPT, Notion, Ollama, Qwen, GitHub, TypeScript, Machine Learning, Reinforcement Learning");
+  body.append("prompt", "Setayesh, Personal Workspace, Codex, ChatGPT, Notion, Ollama, Qwen, GitHub, TypeScript, Machine Learning, Reinforcement Learning");
 
   const response = await timedFetch(`${baseUrl}/inference`, { method: "POST", body }, TRANSCRIPTION_TIMEOUT_MS);
   const payload = await response.json().catch(() => ({})) as { text?: unknown; error?: unknown };
