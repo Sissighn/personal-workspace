@@ -10,7 +10,7 @@ import { MIGRATIONS } from "../../desktop/indexer/db/migrations";
 import { KnowledgeRepository, blobToVector, type SourceRecord } from "../../desktop/indexer/db/repository";
 
 function temporaryDatabase() {
-  const directory = mkdtempSync(join(tmpdir(), "jarvis-index-"));
+  const directory = mkdtempSync(join(tmpdir(), "personal-workspace-index-"));
   const path = join(directory, "knowledge-index.sqlite3");
   return { path, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
 }
