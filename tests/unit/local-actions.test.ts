@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import test from "node:test";
 import { handleLocalActionRequest, isLocalActionRequest } from "../../desktop/actions/api";
 import { normalizeAppName, resolveAllowedApp } from "../../desktop/actions/config";
-import { LocalActionError, resolveHomePath } from "../../desktop/actions/macos";
+import { LocalActionError, notionDesktopUrl, resolveHomePath } from "../../desktop/actions/macos";
 import type { LocalActionStatus } from "../../features/assistant/types";
 
 function request(path: string, init?: RequestInit) {
@@ -96,4 +96,31 @@ test("file access stays inside the personal home directory", () => {
   assert.throws(() => resolveHomePath("/etc/passwd"), LocalActionError);
   assert.throws(() => resolveHomePath("/System"), LocalActionError);
   assert.throws(() => resolveHomePath("~/gibt-es-nicht-12345"), LocalActionError);
+});
+
+
+test("opens indexed Notion pages in a separate tab and preserves their view and block links", () => {
+  const pageId = "0123456789abcdef0123456789abcdef";
+  const block = "fedcba9876543210fedcba9876543210";
+  for (const host of ["www.notion.so", "app.notion.com", "team.notion.site"]) {
+    const source = new URL(`https://${host}/workspace/Coding-${pageId}?v=board&deepLinkTargetTabId=old#${block}`);
+    const target = notionDesktopUrl(source);
+    assert.equal(target, `notion://${host}/workspace/Coding-${pageId}?v=board&deepLinkOpenNewTab=true#${block}`);
+    assert.equal(source.searchParams.get("deepLinkTargetTabId"), "old");
+  }
+});
+
+test("reserves the Notion app for HTTPS page links on Notion domains", () => {
+  const pageId = "01234567-89ab-cdef-0123-456789abcdef";
+  assert.ok(notionDesktopUrl(new URL(`https://notion.so/${pageId}`)));
+  for (const address of [
+    `https://notion.so.example.com/${pageId}`,
+    `https://unrelated-example.com/${pageId}`,
+    `https://user@notion.so/${pageId}`,
+    `https://notion.so:8443/${pageId}`,
+    `http://notion.so/${pageId}`,
+    "https://www.notion.so/my-integrations",
+  ]) {
+    assert.equal(notionDesktopUrl(new URL(address)), null, address);
+  }
 });
