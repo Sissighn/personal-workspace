@@ -101,7 +101,7 @@ export function useVoiceRecorder({ onTranscript, onPhaseChange }: VoiceRecorderO
     requestControllerRef.current = controller;
     const form = new FormData();
     const mimeType = blob.type || "audio/webm";
-    form.append("audio", blob, `jarvis-recording.${fileExtension(mimeType)}`);
+    form.append("audio", blob, `personal-workspace-recording.${fileExtension(mimeType)}`);
 
     try {
       const response = await fetch("/api/speech/transcribe", {
