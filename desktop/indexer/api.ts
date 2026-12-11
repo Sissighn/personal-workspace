@@ -2,7 +2,7 @@
 import { RELATION_LABELS } from "@/features/knowledge/relations";
 import type { ConceptDetail, ConceptRelationType } from "@/features/knowledge/types";
 import { buildKnowledgeGraph } from "./graph";
-import { searchKnowledgeChunks } from "./retrieval";
+import { searchKnowledgeChunks, searchKnowledgeSources } from "./retrieval";
 import { knowledgeService, type KnowledgeService } from "./service";
 
 export const KNOWLEDGE_API_PREFIX = "/api/knowledge";
@@ -133,6 +133,13 @@ export async function handleKnowledgeRequest(
         occurrences: repository.listOccurrences(conceptId),
       };
       return json(detail);
+    }
+
+    if (route === "/sources/search" && method === "POST") {
+      const body = await readJson(request);
+      const query = typeof body.query === "string" ? body.query.trim() : "";
+      if (!query || query.length > 500) return failure("Der Suchbegriff ist leer oder zu lang.", 400, "invalid_query");
+      return json({ sources: searchKnowledgeSources(service.repository, query) });
     }
 
     if (route === "/search" && method === "POST") {
