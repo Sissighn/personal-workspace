@@ -62,7 +62,7 @@ test("connects the hub with the strongest concept of every category", () => {
 });
 
 test("builds a filtered concept graph out of the local index", () => {
-  const directory = mkdtempSync(join(tmpdir(), "jarvis-graph-"));
+  const directory = mkdtempSync(join(tmpdir(), "personal-workspace-graph-"));
   const database = openKnowledgeDatabase(join(directory, "knowledge-index.sqlite3"));
   const repository = new KnowledgeRepository(database);
   try {
