@@ -166,7 +166,7 @@ async function speakThroughSystem(text: string, voiceName: string, rate: number)
   const voice = voices.find((entry) => entry.id === voiceName) ?? voices[0];
   if (!voice) throw new LocalActionError("Auf diesem Mac ist keine passende Stimme installiert.", 404);
 
-  const directory = await mkdtemp(join(tmpdir(), "jarvis-speech-"));
+  const directory = await mkdtemp(join(tmpdir(), "personal-workspace-speech-"));
   const outputPath = join(directory, "voice.wav");
   try {
     const child = spawn("say", [
