@@ -23,6 +23,19 @@ export function tokenizeKnowledgeText(value: string) {
     .filter((token) => token.length >= 3 && !STOP_WORDS.has(token) && !/^\d+$/.test(token));
 }
 
+function sourceWords(text: string) {
+  return text.toLocaleLowerCase("de-DE").normalize("NFD").replace(/\p{M}/gu, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+export function sourceSearchTerms(query: string) {
+  return [...new Set(sourceWords(query))].slice(0, 24);
+}
+
+export function matchesSourceQuery(text: string, terms: string[]) {
+  const words = sourceWords(text);
+  return terms.every((term) => words.some((word) => term.length >= 3 ? word.startsWith(term) : word === term));
+}
+
 export function isFollowUpQuery(query: string) {
   return tokenizeKnowledgeText(query).length <= 2 || FOLLOW_UP_PATTERN.test(query);
 }
