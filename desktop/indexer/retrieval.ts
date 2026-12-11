@@ -3,13 +3,15 @@ import { cosineSimilarity } from "@/features/knowledge/relations";
 import {
   buildSnippet,
   matchingTerms,
+  matchesSourceQuery,
+  sourceSearchTerms,
   reciprocalRankFusion,
   retrievalTerms,
   tokenizeKnowledgeText,
   toFtsQuery,
   type KnowledgeRetrievalContext,
 } from "@/features/knowledge/search";
-import type { KnowledgeSearchResponse, RetrievedChunk } from "@/features/knowledge/types";
+import type { KnowledgeSearchResponse, KnowledgeSourceHit, RetrievedChunk } from "@/features/knowledge/types";
 import { embedTexts } from "./ai/ollama";
 import { embeddingModel } from "./config";
 import type { KnowledgeRepository, StoredChunk } from "./db/repository";
@@ -17,6 +19,7 @@ import type { KnowledgeRepository, StoredChunk } from "./db/repository";
 export const MAX_ANSWER_CHUNKS = 8;
 export const MAX_ANSWER_SOURCES = 5;
 const CANDIDATE_LIMIT = 40;
+const SOURCE_LIMIT = 12;
 
 export function chunkNotionUrl(chunk: StoredChunk) {
   if (!chunk.url) return "";
@@ -38,6 +41,35 @@ export function selectDiverseChunks(
     selected.push(candidate);
   }
   return selected;
+}
+
+/** Lists matching pages and the best passage in each page without loading an embedding model. */
+export function searchKnowledgeSources(repository: KnowledgeRepository, query: string): KnowledgeSourceHit[] {
+  const terms = sourceSearchTerms(query);
+  if (!terms.length) return [];
+
+  const expression = terms.map((term) => '"' + term + '"' + (term.length >= 3 ? "*" : "")).join(" AND ");
+  const ids = repository.searchBestChunksBySource(expression, SOURCE_LIMIT);
+  const chunks = new Map(repository.chunksByIds(ids).map((chunk) => [chunk.id, chunk]));
+  const titleHits = new Map(repository.selectedSourceMetadata()
+    .filter((source) => matchesSourceQuery(source.title, terms))
+    .sort((left, right) => left.title.localeCompare(right.title, "de"))
+    .map((source): [string, KnowledgeSourceHit] => [source.id, {
+      sourceId: source.id, title: source.title, url: source.url, snippet: "", context: "Treffer im Titel",
+    }]));
+  const passageHits: KnowledgeSourceHit[] = [];
+  for (const id of ids) {
+    const chunk = chunks.get(id);
+    if (!chunk) continue;
+    const hit = {
+      sourceId: chunk.sourceId, title: chunk.sourceTitle, url: chunkNotionUrl(chunk),
+      snippet: buildSnippet(chunk.text, terms),
+      context: [chunk.rootTitle, chunk.headingPath].filter(Boolean).join(" · "),
+    };
+    if (titleHits.has(chunk.sourceId)) titleHits.set(chunk.sourceId, hit);
+    else passageHits.push(hit);
+  }
+  return [...titleHits.values(), ...passageHits].slice(0, SOURCE_LIMIT);
 }
 
 export async function searchKnowledgeChunks(
