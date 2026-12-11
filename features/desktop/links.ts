@@ -4,8 +4,8 @@
  *
  * In the packaged app this cannot be done with `window.open`: the webview of the desktop shell
  * has no handler for a second window, so WebKit drops the request without a word and the click
- * looks broken. There the address goes to the local action layer, which hands it to the browser
- * this Mac uses by default. In an ordinary browser tab the normal new tab is exactly right.
+ * looks broken. The local action layer opens Notion pages in the desktop app and uses the
+ * default browser for other web links. In the web version, links open in a browser tab.
  */
 
 const OPEN_LINK_ACTION = "/api/local/browser/open-link";
