@@ -176,19 +176,35 @@ export function webSearchUrl(query: string) {
   return `https://www.google.com/search?${new URLSearchParams({ q: query })}`;
 }
 
-/**
- * Opens a web address in whatever browser this Mac uses by default. This is the path behind a
- * link the user clicked in the interface: the packaged webview refuses to open a second window
- * of its own, and a clicked link belongs in the user's own browser, not necessarily in Chrome.
- */
+const NOTION_HOST = /(?:^|\.)notion\.(?:com|so|site)$/u;
+const NOTION_PAGE_ID = /(?:^|-)(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/iu;
+
+export function notionDesktopUrl(url: URL) {
+  const page = url.pathname.split("/").filter(Boolean).at(-1) ?? "";
+  if (url.protocol !== "https:" || url.port || url.username || url.password
+    || !NOTION_HOST.test(url.hostname) || !NOTION_PAGE_ID.test(page)) return null;
+
+  const deepLink = new URL(url);
+  deepLink.searchParams.delete("deepLinkTargetTabId");
+  deepLink.searchParams.set("deepLinkOpenNewTab", "true");
+  return `notion://${deepLink.host}${deepLink.pathname}${deepLink.search}${deepLink.hash}`;
+}
+
+/** Opens a clicked Notion page in the native app and other web links in the default browser. */
 export async function openLink(url: string) {
   requireMacOs();
   const target = normalizeWebUrl(url);
+  const notionLink = notionDesktopUrl(new URL(target));
   try {
-    await run("open", [target], { timeout: COMMAND_TIMEOUT_MS });
+    await run("/usr/bin/open", notionLink ? ["-b", "notion.id", notionLink] : [target], {
+      timeout: COMMAND_TIMEOUT_MS,
+    });
     return { url: target };
   } catch {
-    throw new LocalActionError("Der Mac konnte die Adresse nicht öffnen.", 500);
+    const message = notionLink
+      ? "Die Quelle ließ sich in der Notion-App nicht öffnen. Prüfe, ob Notion auf diesem Mac installiert ist."
+      : "Der Mac konnte die Adresse nicht öffnen.";
+    throw new LocalActionError(message, 500);
   }
 }
 
