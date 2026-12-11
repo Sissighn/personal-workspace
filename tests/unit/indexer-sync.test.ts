@@ -57,7 +57,7 @@ async function waitForSync(runner: SyncRunner) {
 }
 
 test("indexes selected databases without any background chat-model calls", async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "jarvis-fast-sync-"));
+  const directory = mkdtempSync(join(tmpdir(), "personal-workspace-fast-sync-"));
   const counts: Counts = { search: 0, blocks: 0, chat: 0, embed: 0 };
   const restore = installStubs(counts);
   const previousToken = process.env.NOTION_ACCESS_TOKEN;
@@ -81,7 +81,7 @@ test("indexes selected databases without any background chat-model calls", async
 });
 
 test("incremental sync does not reread unchanged pages and retrieval stays database-scoped", async (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "jarvis-incremental-sync-"));
+  const directory = mkdtempSync(join(tmpdir(), "personal-workspace-incremental-sync-"));
   const counts: Counts = { search: 0, blocks: 0, chat: 0, embed: 0 };
   const restore = installStubs(counts);
   const previousToken = process.env.NOTION_ACCESS_TOKEN;
