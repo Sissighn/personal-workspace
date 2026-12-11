@@ -1,5 +1,5 @@
 /**
- * A deterministic speech envelope derived from the exact sentence JARVIS reads.
+ * A deterministic speech envelope derived from the exact sentence Personal Workspace reads.
  * Words create syllable-shaped energy, punctuation creates silence. This keeps the
  * core visually tied to the spoken answer without pretending that random noise is audio.
  */
