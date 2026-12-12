@@ -5,10 +5,10 @@
  */
 const FORWARDED_HEADERS = ["content-type", "accept"];
 /** The spoken answer arrives as raw samples, and the interface needs to know their rate. */
-const RETURNED_HEADERS = ["x-jarvis-sample-rate", "x-jarvis-voice"];
+const RETURNED_HEADERS = ["x-personal-workspace-sample-rate", "x-personal-workspace-voice"];
 
 function localBaseUrl() {
-  return process.env.JARVIS_INDEXER_URL?.trim().replace(/\/$/, "") ?? "";
+  return process.env.PERSONAL_WORKSPACE_INDEXER_URL?.trim().replace(/\/$/, "") ?? "";
 }
 
 function desktopRequired() {
