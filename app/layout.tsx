@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const appDescription = "A local-first macOS app for capturing thoughts, organizing tasks, and planning your day.";
+
 export const metadata: Metadata = {
-  title: "JARVIS — Personal Knowledge Interface",
-  description: "A local-first interface for Notion knowledge, semantic graph exploration, and focused daily context.",
-  applicationName: "JARVIS",
+  title: "Personal Workspace",
+  description: appDescription,
+  applicationName: "Personal Workspace",
   keywords: ["Notion", "knowledge graph", "local-first", "TF-IDF", "personal knowledge management"],
   authors: [{ name: "Setayesh", url: "https://github.com/Sissighn" }],
   openGraph: {
-    title: "JARVIS — Personal Knowledge Interface",
-    description: "Explore Notion knowledge as an interactive semantic graph.",
-    images: [{ url: "/jarvis-interface.png", width: 1668, height: 943, alt: "JARVIS knowledge interface" }],
+    title: "Personal Workspace",
+    description: appDescription,
+    images: [{ url: "/personal-workspace-interface.png", width: 1440, height: 900, alt: "Personal Workspace day overview" }],
     type: "website",
   },
   icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
