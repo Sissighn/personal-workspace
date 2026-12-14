@@ -11,8 +11,8 @@ import { pendingReminders, reminderKey, reminderMoment, shiftWallClock } from ".
 import type { TodoItem } from "../../features/todos/types";
 
 // The action layer writes a real file, so it gets a directory of its own.
-const workspace = mkdtempSync(resolve(tmpdir(), "jarvis-todos-"));
-process.env.JARVIS_CONFIG_DIR = workspace;
+const workspace = mkdtempSync(resolve(tmpdir(), "personal-workspace-todos-"));
+process.env.PERSONAL_WORKSPACE_CONFIG_DIR = workspace;
 after(() => rmSync(workspace, { recursive: true, force: true }));
 
 const { handleLocalActionRequest } = await import("../../desktop/actions/api");
