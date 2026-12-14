@@ -57,7 +57,7 @@ next-env.d.ts
 /src-tauri/icons/ios/
 
 # local knowledge index (Notion content never leaves this Mac)
-/.jarvis-dev/
+/.personal-workspace-dev/
 
 # local speech models
 /models/whisper/*.bin

@@ -20,7 +20,7 @@ test("server-renders the JARVIS interface", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>JARVIS — Personal Knowledge Interface<\/title>/i);
+  assert.match(html, /<title>Personal Workspace<\/title>/i);
   assert.match(html, /PERSONAL KNOWLEDGE INTERFACE/);
   assert.match(html, /NOTION SETUP/);
   assert.match(html, /SYSTEM BEREIT/);
@@ -116,7 +116,7 @@ test("keeps indexed Notion content out of the cloud and the browser", async () =
   ]);
 
   assert.deepEqual(JSON.parse(hosting), { d1: null, r2: null });
-  assert.match(gitignore, /^\/\.jarvis-dev\/$/m);
+  assert.match(gitignore, /^\/\.personal-workspace-dev\/$/m);
   assert.doesNotMatch(indexHook, /localStorage|sessionStorage|indexedDB/);
   assert.match(database, /node:sqlite/);
 });
