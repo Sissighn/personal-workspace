@@ -1,5 +1,20 @@
+export function createNeuralProjection(cx: number, cy: number, scale: number, rotationX: number, rotationY: number) {
+  const cosX = Math.cos(rotationX);
+  const sinX = Math.sin(rotationX);
+  const cosY = Math.cos(rotationY);
+  const sinY = Math.sin(rotationY);
+  return (x: number, y: number, z: number) => {
+    const x1 = x * cosY - z * sinY;
+    const z1 = x * sinY + z * cosY;
+    const y1 = y * cosX - z1 * sinX;
+    const depth = y * sinX + z1 * cosX;
+    const perspective = (0.92 + depth * 0.105) * scale;
+    return { x: cx + x1 * perspective, y: cy + y1 * perspective, z: depth };
+  };
+}
+
 /**
- * The shared visual language of the JARVIS core sphere: additive pink ink, fine
+ * The shared visual language of the Personal Workspace core sphere: additive pink ink, fine
  * drifting filaments, bowed links, short motion trails and small glowing points.
  * The knowledge map draws with the same primitives, so both views read as the
  * same object seen from two distances instead of two separate visualisations.
