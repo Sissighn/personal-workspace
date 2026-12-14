@@ -35,7 +35,7 @@ export function assistantModel() {
  * A prompt that told the model it is "Thursday" would also cost it the German date arithmetic.
  */
 function currentMoment() {
-  return momentName(new Date(), process.env.JARVIS_TIME_ZONE?.trim() || DEFAULT_TIME_ZONE);
+  return momentName(new Date(), process.env.PERSONAL_WORKSPACE_TIME_ZONE?.trim() || DEFAULT_TIME_ZONE);
 }
 
 /** The spoken answer style matters more here than in the knowledge panel: it is read aloud. */
