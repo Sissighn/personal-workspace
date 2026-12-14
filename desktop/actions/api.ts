@@ -173,8 +173,8 @@ async function handleSpeechRoute(route: string, body: Record<string, unknown>) {
       headers: {
         "Content-Type": "application/octet-stream",
         "Cache-Control": "no-store",
-        "X-Jarvis-Sample-Rate": String(spoken.sampleRate),
-        "X-Jarvis-Voice": encodeURIComponent(spoken.voice),
+        "X-Personal-Workspace-Sample-Rate": String(spoken.sampleRate),
+        "X-Personal-Workspace-Voice": encodeURIComponent(spoken.voice),
       },
     });
   }
@@ -655,7 +655,7 @@ async function handleBrowserRoute(route: string, body: Record<string, unknown>) 
     });
   }
 
-  // What a clicked link in the interface uses: the default browser, not a named one.
+  // Clicked links can use the native Notion app or the default browser.
   if (route === "/browser/open-link") {
     const result = await openLink(readString(body.url, 2_000));
     return json({ ok: true, summary: `Ich habe ${new URL(result.url).hostname} geöffnet.`, ...result });
