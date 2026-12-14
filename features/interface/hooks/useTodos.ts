@@ -23,7 +23,7 @@ import { pendingReminders, reminderKey, shiftWallClock } from "@/features/todos/
 import type { TodoCounts, TodoItem } from "@/features/todos/types";
 
 const EMPTY_COUNTS: TodoCounts = { open: 0, overdue: 0, today: 0, done: 0 };
-const REMINDER_STORAGE_KEY = "jarvis-todo-reminders-v1";
+const REMINDER_STORAGE_KEY = "personal-workspace-todo-reminders-v1";
 const REMINDER_INTERVAL_MS = 60_000;
 const MAX_REMEMBERED_REMINDERS = 200;
 /** Minute-fine urgency without a re-render per second. */
@@ -120,10 +120,12 @@ export function useTodos() {
     try {
       await action();
       await refresh();
+      return true;
     } catch (cause) {
       if (mountedRef.current) {
         setError(cause instanceof Error ? cause.message : "Die Aktion ist fehlgeschlagen.");
       }
+      return false;
     } finally {
       if (mountedRef.current) setBusyId(null);
     }
@@ -147,7 +149,7 @@ export function useTodos() {
     setTodos((current) => moveTodoTo(current, id, targetId, place));
     return run("order", () => moveTodo(id, targetId, place));
   }, [run]);
-  const toCalendar = useCallback((id: string) => run(id, () => sendTodoToCalendar(id)), [run]);
+  const toCalendar = useCallback((id: string, plannedFor?: string) => run(id, () => sendTodoToCalendar(id, undefined, plannedFor)), [run]);
 
   // Deadlines are announced natively; in the browser the check runs and stays silent.
   useEffect(() => {
