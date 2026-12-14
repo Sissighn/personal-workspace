@@ -58,6 +58,7 @@ export function useVoiceAssistant() {
   const [localStatus, setLocalStatus] = useState<LocalActionStatus | null>(null);
   const [connectingSpotify, setConnectingSpotify] = useState(false);
   const [connectingGoogle, setConnectingGoogle] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
   const historyRef = useRef<AssistantChatMessage[]>([]);
   const turnRef = useRef<AssistantTurn | null>(null);
@@ -357,13 +358,13 @@ export function useVoiceAssistant() {
   /** A login finishes in the browser, so the status is polled until the account lands. */
   const awaitConnection = useCallback(async (connection: {
     start(): Promise<unknown>;
-    connected(status: LocalActionStatus): boolean;
+    waiting(status: LocalActionStatus): boolean;
     setBusy(busy: boolean): void;
     poll: MutableRefObject<number | null>;
     failure: string;
   }) => {
     connection.setBusy(true);
-    setError(null);
+    setConnectionError(null);
     try {
       await connection.start();
       let attempts = 0;
@@ -372,7 +373,7 @@ export function useVoiceAssistant() {
         attempts += 1;
         void refreshLocalStatus().then((status) => {
           if (!mountedRef.current) return;
-          if ((status && connection.connected(status)) || attempts >= CONNECTION_POLL_ATTEMPTS) {
+          if ((status && !connection.waiting(status)) || attempts >= CONNECTION_POLL_ATTEMPTS) {
             if (connection.poll.current) window.clearInterval(connection.poll.current);
             connection.poll.current = null;
             connection.setBusy(false);
@@ -381,13 +382,13 @@ export function useVoiceAssistant() {
       }, CONNECTION_POLL_INTERVAL_MS);
     } catch (cause) {
       connection.setBusy(false);
-      setError(cause instanceof Error ? cause.message : connection.failure);
+      setConnectionError(cause instanceof Error ? cause.message : connection.failure);
     }
   }, [refreshLocalStatus]);
 
   const startSpotifyConnect = useCallback(() => awaitConnection({
     start: connectSpotify,
-    connected: (status) => status.spotify.connected,
+    waiting: (status) => status.spotify.authorizing && !status.spotify.connected,
     setBusy: setConnectingSpotify,
     poll: spotifyPollRef,
     failure: "Die Spotify-Anmeldung konnte nicht gestartet werden.",
@@ -395,27 +396,35 @@ export function useVoiceAssistant() {
 
   const startGoogleConnect = useCallback(() => awaitConnection({
     start: connectGoogle,
-    connected: (status) => status.google.connected,
+    waiting: (status) => status.google.authorizing,
     setBusy: setConnectingGoogle,
     poll: googlePollRef,
     failure: "Die Google-Anmeldung konnte nicht gestartet werden.",
   }), [awaitConnection]);
 
   const stopSpotifyConnection = useCallback(async () => {
+    setConnectingSpotify(true);
+    setConnectionError(null);
     try {
       await disconnectSpotify();
       await refreshLocalStatus();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Spotify konnte nicht getrennt werden.");
+      setConnectionError(cause instanceof Error ? cause.message : "Spotify konnte nicht getrennt werden.");
+    } finally {
+      setConnectingSpotify(false);
     }
   }, [refreshLocalStatus]);
 
   const stopGoogleConnection = useCallback(async () => {
+    setConnectingGoogle(true);
+    setConnectionError(null);
     try {
       await disconnectGoogle();
       await refreshLocalStatus();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Das Google-Konto konnte nicht getrennt werden.");
+      setConnectionError(cause instanceof Error ? cause.message : "Das Google-Konto konnte nicht getrennt werden.");
+    } finally {
+      setConnectingGoogle(false);
     }
   }, [refreshLocalStatus]);
 
@@ -440,6 +449,8 @@ export function useVoiceAssistant() {
     micSupported: recorder.supported,
     captureMode: recorder.captureMode,
     localStatus,
+    refreshLocalStatus,
+    connectionError,
     connectingSpotify,
     connectingGoogle,
     toggleListening,
