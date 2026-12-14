@@ -15,7 +15,7 @@ import { knowledgeService } from "./service";
 
 function loadRuntimeEnvironment() {
   const candidates = [
-    process.env.JARVIS_ENV_FILE?.trim(),
+    process.env.PERSONAL_WORKSPACE_ENV_FILE?.trim(),
     resolve(process.cwd(), ".env.local"),
   ].filter((candidate): candidate is string => Boolean(candidate));
   for (const candidate of candidates) {
@@ -69,7 +69,7 @@ const server = createServer(async (incoming, response) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`JARVIS_INDEXER_READY:${port}`);
+  console.log(`PERSONAL_WORKSPACE_INDEXER_READY:${port}`);
 });
 
 function shutdown() {
