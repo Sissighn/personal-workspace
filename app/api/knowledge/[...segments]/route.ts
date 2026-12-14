@@ -6,7 +6,7 @@
 const FORWARDED_HEADERS = ["content-type", "accept"];
 
 function indexerBaseUrl() {
-  return process.env.JARVIS_INDEXER_URL?.trim().replace(/\/$/, "") ?? "";
+  return process.env.PERSONAL_WORKSPACE_INDEXER_URL?.trim().replace(/\/$/, "") ?? "";
 }
 
 function desktopRequired() {
