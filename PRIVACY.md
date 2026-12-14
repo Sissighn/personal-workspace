@@ -46,7 +46,7 @@ Opening a Notion page, news story, or another external link transfers the usual 
 
 Personal Workspace uses `localStorage` for the daily briefing cache, saved or hidden story identifiers, identifiers of vocabulary terms already exported to Notion, and identifiers of deadline reminders that have already been delivered. Indexed Notion content, concepts, and embeddings are never written to browser storage; they exist only in the local SQLite index. It does not set analytics or advertising cookies. Browser storage can be removed through the browser's site-data controls.
 
-The native app uses an embedded WebView with its own site storage. The release build prepares a private runtime copy of `.env.local`, the local speech-model reference, and the voice service in `~/Library/Application Support/com.sissighn.jarvis/`. The copied environment file is created with owner-only file permissions and is not included in the `.app`, DMG, or repository.
+The native app uses an embedded WebView with its own site storage. The release build prepares a private runtime copy of `.env.local`, the local speech-model reference, and the voice service in `~/Library/Application Support/com.sissighn.personal-workspace/`. The copied environment file is created with owner-only file permissions and is not included in the `.app`, DMG, or repository.
 
 ## Security choices
 
@@ -79,8 +79,8 @@ Indexed Notion content is stored only on this Mac:
 
 | Environment | Location |
 | --- | --- |
-| Desktop app | `~/Library/Application Support/com.sissighn.jarvis/knowledge-index.sqlite3` |
-| Development | `.jarvis-dev/knowledge-index.sqlite3` (git-ignored) |
+| Desktop app | `~/Library/Application Support/com.sissighn.personal-workspace/knowledge-index.sqlite3` |
+| Development | `.personal-workspace-dev/knowledge-index.sqlite3` (git-ignored) |
 
 The index holds selected database IDs, page metadata, page text in chunks, concepts with descriptions,
 occurrences with snippets, relations, and float32 embeddings. **INDEX LÖSCHEN UND NEU AUFBAUEN**
@@ -99,7 +99,7 @@ To remove data associated with the local setup:
 6. Delete individual tasks in the TASKS panel, or remove `todos.json` next to the knowledge index to discard the whole list.
 7. Delete `.env.local` and revoke the Notion integration token in Notion.
 8. Delete downloaded model files or uninstall the local model runtimes if they are no longer needed.
-9. For the native app, disable **Beim Anmelden öffnen**, remove the Personal Workspace application, and delete `~/Library/Application Support/com.sissighn.jarvis/`.
+9. For the native app, disable **Beim Anmelden öffnen**, remove the Personal Workspace application, and delete `~/Library/Application Support/com.sissighn.personal-workspace/`.
 
 The macOS notification history can be managed separately in Notification Center, and notification permission can be revoked in System Settings.
 
