@@ -8,7 +8,7 @@ const clientDirectory = resolve(projectRoot, "dist/client");
 const buildDirectory = resolve(projectRoot, ".desktop-build");
 const binaryDirectory = resolve(projectRoot, "src-tauri/binaries");
 const targetTriple = "aarch64-apple-darwin";
-const binaryPath = resolve(binaryDirectory, `jarvis-server-${targetTriple}`);
+const binaryPath = resolve(binaryDirectory, `personal-workspace-server-${targetTriple}`);
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
