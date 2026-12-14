@@ -10,7 +10,7 @@ export type AllowedApp = { name: string; aliases: string[] };
 
 /**
  * Only these programs may be launched by voice. Everything else is rejected, even when
- * the model asks for it. Extend the list through JARVIS_ALLOWED_APPS.
+ * the model asks for it. Extend the list through PERSONAL_WORKSPACE_ALLOWED_APPS.
  */
 const DEFAULT_ALLOWED_APPS: AllowedApp[] = [
   { name: "Spotify", aliases: ["spotify"] },
@@ -39,7 +39,7 @@ export function normalizeAppName(value: string) {
 }
 
 export function allowedApps(): AllowedApp[] {
-  const configured = (process.env.JARVIS_ALLOWED_APPS ?? "")
+  const configured = (process.env.PERSONAL_WORKSPACE_ALLOWED_APPS ?? "")
     .split(",")
     .map((entry) => entry.trim())
     .filter(Boolean)
@@ -130,7 +130,7 @@ export const GOOGLE_FORBIDDEN_SCOPE_PATTERN =
 
 /** Times spoken by the assistant and sent to Google use one configured local time zone. */
 export function localTimeZone() {
-  const configured = process.env.JARVIS_TIME_ZONE?.trim();
+  const configured = process.env.PERSONAL_WORKSPACE_TIME_ZONE?.trim();
   if (!configured) return DEFAULT_TIME_ZONE;
   try {
     new Intl.DateTimeFormat("de-DE", { timeZone: configured });
