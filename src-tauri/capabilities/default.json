@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/remote-schema.json",
   "identifier": "default",
-  "description": "Minimal native permissions for the loopback-hosted JARVIS interface.",
+  "description": "Minimal native permissions for the loopback-hosted Personal Workspace interface.",
   "windows": ["main"],
   "remote": {
     "urls": ["http://127.0.0.1:4317/*"]
