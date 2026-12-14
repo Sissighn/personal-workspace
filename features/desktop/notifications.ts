@@ -1,4 +1,4 @@
-const BRIEFING_NOTIFICATION_KEY = "jarvis-desktop-briefing-notification-v1";
+const BRIEFING_NOTIFICATION_KEY = "personal-workspace-desktop-briefing-notification-v1";
 
 function isTauriDesktop() {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
