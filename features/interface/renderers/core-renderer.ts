@@ -1,6 +1,7 @@
 import type { CoreState } from "../types";
 import {
   beginNeuralInk,
+  createNeuralProjection,
   endNeuralInk,
   fillNeuralHalo,
   fillNeuralPoint,
@@ -99,6 +100,7 @@ export function renderCoreFrame({
   hoverY += ((pointer.active ? pointer.y : 0) - hoverY) * 0.055;
   const rotY = time * 0.16 * flowSpeed + rotation.currentY + hoverX * 0.24;
   const rotX = -0.16 + rotation.currentX + hoverY * 0.16;
+  const project = createNeuralProjection(cx, cy, baseRadius * pulse, rotX, rotY);
 
   const projectFlowPoint = (u: number, v: number, phase: number) => {
     const longitude = u + Math.sin(v * 2.1 + time * 0.72 + phase) * 0.085;
@@ -117,17 +119,8 @@ export function renderCoreFrame({
     x *= 1.015;
     y *= 0.985;
 
-    const x1 = x * Math.cos(rotY) - z * Math.sin(rotY);
-    const z1 = x * Math.sin(rotY) + z * Math.cos(rotY);
-    const y1 = y * Math.cos(rotX) - z1 * Math.sin(rotX);
-    const z2 = y * Math.sin(rotX) + z1 * Math.cos(rotX);
-    const perspective = 0.92 + z2 * 0.105;
-    return {
-      x: cx + x1 * baseRadius * perspective * pulse,
-      y: cy + y1 * baseRadius * perspective * pulse,
-      z: z2,
-      a: neuralDepthAlpha(z2),
-    };
+    const point = project(x, y, z);
+    return { ...point, a: neuralDepthAlpha(point.z) };
   };
 
   for (const particle of particles) {
