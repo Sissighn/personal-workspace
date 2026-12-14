@@ -80,12 +80,12 @@ export async function speakThroughService(
     throw new Error(payload.error || "Die Sprachausgabe ist fehlgeschlagen.");
   }
 
-  const sampleRate = Number(response.headers.get("X-Jarvis-Sample-Rate"));
+  const sampleRate = Number(response.headers.get("X-Personal-Workspace-Sample-Rate"));
   return {
     samples: response.body.pipeThrough(new TransformStream({
       flush: () => clearTimeout(timeout),
     })),
     sampleRate: Number.isFinite(sampleRate) && sampleRate > 0 ? sampleRate : 24_000,
-    voice: response.headers.get("X-Jarvis-Voice") || voiceId,
+    voice: response.headers.get("X-Personal-Workspace-Voice") || voiceId,
   };
 }
