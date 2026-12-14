@@ -1,8 +1,10 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, PointerEvent, useMemo, useState } from "react";
+import { FormEvent, KeyboardEvent, PointerEvent, useEffect, useMemo, useState } from "react";
 import { dueBadge, dayTitle } from "@/features/todos/format";
 import { dueDay, dueTime, orderTodos, stepProgress, todoUrgency } from "@/features/todos/ordering";
+import { openExternalUrl } from "@/features/desktop/links";
+import { offsetDay } from "@/features/todos/planning";
 import type { TodoItem, TodoUrgency } from "@/features/todos/types";
 import type { TodoController } from "../hooks/useTodos";
 
@@ -11,6 +13,7 @@ type TodoBoardProps = {
   todos: TodoController;
   /** The day picked in the month, which filters the list and prefills a new task. */
   selectedDay: string;
+  initialOpenId?: string;
   onSelectDay(day: string): void;
 };
 
@@ -23,8 +26,8 @@ type Dragging = { id: string; urgency: TodoUrgency };
 const GROUPS: Array<{ urgency: TodoUrgency; label: string }> = [
   { urgency: "overdue", label: "ÜBERFÄLLIG" },
   { urgency: "today", label: "HEUTE" },
-  { urgency: "upcoming", label: "GEPLANT" },
-  { urgency: "someday", label: "OHNE DATUM" },
+  { urgency: "upcoming", label: "KOMMENDE FRISTEN" },
+  { urgency: "someday", label: "OHNE FRIST" },
 ];
 
 /**
@@ -37,7 +40,7 @@ function composedDue(day: string, time: string, now: string) {
   return time ? `${target}T${time}` : target;
 }
 
-export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoardProps) {
+export function TodoBoard({ visible, todos, selectedDay, onSelectDay, initialOpenId = "" }: TodoBoardProps) {
   const [title, setTitle] = useState("");
   const [day, setDay] = useState("");
   const [time, setTime] = useState("");
@@ -45,7 +48,8 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
   const [important, setImportant] = useState(false);
   const [scope, setScope] = useState<Scope>("all");
   const [activeCategory, setActiveCategory] = useState("");
-  const [openId, setOpenId] = useState("");
+  const [openId, setOpenId] = useState(initialOpenId);
+  const [sourceError, setSourceError] = useState("");
   const [stepDraft, setStepDraft] = useState("");
   const [confirmingId, setConfirmingId] = useState("");
   const [showDone, setShowDone] = useState(false);
@@ -56,17 +60,23 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
   const [editDay, setEditDay] = useState("");
   const [editTime, setEditTime] = useState("");
   const [editCategory, setEditCategory] = useState("");
+  const [editPlanDay, setEditPlanDay] = useState("");
+  const [editPlanTime, setEditPlanTime] = useState("");
 
   const { counts, now, busyId } = todos;
-  const composeDay = day || selectedDay;
+  const today = dueDay(now);
+
+  useEffect(() => {
+    if (visible && initialOpenId) document.getElementById(`todo-${initialOpenId}`)?.scrollIntoView({ block: "nearest" });
+  }, [visible, initialOpenId]);
 
   const scoped = useMemo(() => todos.todos.filter((todo) => {
     if (activeCategory && todo.category !== activeCategory) return false;
-    if (selectedDay && todo.due.slice(0, 10) !== selectedDay) return false;
+    if (selectedDay && dueDay(todo.due) !== selectedDay && dueDay(todo.plannedFor ?? "") !== selectedDay) return false;
     if (scope === "all") return true;
     const urgency = todoUrgency(todo, now);
     if (scope === "overdue") return urgency === "overdue";
-    return urgency === "today" || urgency === "overdue";
+    return urgency === "today" || urgency === "overdue" || (!todo.done && dueDay(todo.plannedFor ?? "") === dueDay(now));
   }), [todos.todos, activeCategory, selectedDay, scope, now]);
 
   const visibleTodos = useMemo(() => orderTodos(scoped, now), [scoped, now]);
@@ -140,6 +150,8 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
     setEditDay(dueDay(todo.due));
     setEditTime(dueTime(todo.due));
     setEditCategory(todo.category);
+    setEditPlanDay(dueDay(todo.plannedFor ?? ""));
+    setEditPlanTime(dueTime(todo.plannedFor ?? ""));
     setConfirmingId("");
   };
 
@@ -153,6 +165,7 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
       // An empty date field is a deadline the user dropped on purpose.
       due: composedDue(editDay, editTime, now) || null,
       exact: true,
+      plannedFor: composedDue(editPlanDay, editPlanDay ? editPlanTime : "", now) || null,
       category: editCategory.trim(),
     });
   };
@@ -161,12 +174,13 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
     event.preventDefault();
     const text = title.trim();
     if (!text) return;
-    void todos.add({ title: text, due: composedDue(composeDay, time, now), category: category.trim(), important });
-    setTitle("");
-    setTime("");
-    setImportant(false);
-    // The category survives for the next task; an inherited deadline would only invent one.
-    setDay("");
+    void todos.add({ title: text, due: composedDue(day, time, now), plannedFor: selectedDay || undefined, category: category.trim(), important }).then((saved) => {
+      if (!saved) return;
+      setTitle((current) => current.trim() === text ? "" : current);
+      setTime("");
+      setImportant(false);
+      setDay("");
+    });
   };
 
   const submitStep = (event: FormEvent, todo: TodoItem) => {
@@ -192,6 +206,7 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
         className={`todo-card ${todo.done ? "is-done" : ""} ${urgency === "overdue" ? "is-overdue" : ""} ${todo.important ? "is-important" : ""} ${sortable ? "is-sortable" : ""} ${dragging?.id === todo.id ? "is-dragging" : ""} ${mark ? `is-drop-${mark}` : ""}`}
         key={todo.id}
         data-todo-id={todo.id}
+        id={`todo-${todo.id}`}
       >
         <div className="todo-line">
           {sortable ? (
@@ -240,6 +255,7 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
                   {urgency === "overdue" ? "ÜBERFÄLLIG · " : ""}{dueBadge(todo.due, now)}
                 </span>
               ) : null}
+              {todo.plannedFor && <span className="todo-plan-badge">Geplant · {dueBadge(todo.plannedFor, now)}</span>}
               {todo.category ? <span className="todo-tag">{todo.category}</span> : null}
               {progress.total ? <span className="todo-step-count">{progress.done}/{progress.total}</span> : null}
               {todo.calendarEventId ? <span className="todo-step-count">KALENDER ✓</span> : null}
@@ -260,12 +276,17 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
               <input type="date" value={editDay} aria-label="Fällig am" onChange={(event) => setEditDay(event.target.value)} />
               <input type="time" value={editTime} aria-label="Uhrzeit" onChange={(event) => setEditTime(event.target.value)} />
               <input
+                type="text"
                 value={editCategory}
                 placeholder="Kategorie"
                 aria-label="Kategorie"
                 maxLength={40}
                 onChange={(event) => setEditCategory(event.target.value)}
               />
+            </div>
+            <div className="todo-plan-fields">
+              <label>Arbeiten am <input type="date" value={editPlanDay} onChange={(event) => setEditPlanDay(event.target.value)} /></label>
+              <label>Uhrzeit <input type="time" value={editPlanTime} disabled={!editPlanDay} onChange={(event) => setEditPlanTime(event.target.value)} /></label>
             </div>
             <div className="todo-actions">
               <button type="submit" className="is-active" disabled={busy || !editTitle.trim()}>SPEICHERN</button>
@@ -279,6 +300,14 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
 
         {open && !editing ? (
           <div className="todo-detail">
+            {todo.sourceUrl && <button className="plain-action" type="button" onClick={() => void openExternalUrl(todo.sourceUrl!).then(setSourceError)}>Quelle öffnen ↗</button>}
+            {todo.planCalendarEventId && <p className="todo-compose-plan">Arbeitsblock im Google-Kalender. Verschiebe den zugehörigen Termin bei Bedarf auch dort.</p>}
+            {todo.captureText && todo.captureText !== todo.title && <details className="todo-capture-original"><summary>Ursprünglicher Gedanke</summary><p>{todo.captureText}</p></details>}
+            {!todo.done && <div className="todo-actions" aria-label="Arbeitsplanung">
+              <button type="button" disabled={busy || dueDay(todo.plannedFor ?? "") === today} onClick={() => void todos.update(todo.id, { plannedFor: today })}>Heute einplanen</button>
+              <button type="button" disabled={busy || dueDay(todo.plannedFor ?? "") === offsetDay(today, 1)} onClick={() => void todos.update(todo.id, { plannedFor: offsetDay(today, 1) })}>Morgen einplanen</button>
+              {todo.plannedFor && <button type="button" disabled={busy} onClick={() => void todos.update(todo.id, { plannedFor: null })}>Plan lösen</button>}
+            </div>}
             {todo.steps.length ? (
               <ul className="todo-steps">
                 {todo.steps.map((step) => (
@@ -360,7 +389,7 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
   };
 
   return (
-    <aside className={`todo-panel ${visible ? "is-visible" : ""}`} aria-label="To-do-Liste">
+    <aside className={`todo-panel ${visible ? "is-visible" : ""}`} aria-label="To-do-Liste" inert={!visible}>
       <header className="todo-header">
         <div>
           <span className="eyebrow">TO-DO</span>
@@ -389,15 +418,13 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
         <div className="todo-compose-row">
           <input
             type="date"
-            value={composeDay}
+            value={day}
             aria-label="Fällig am"
-            onChange={(event) => {
-              setDay(event.target.value);
-              if (selectedDay) onSelectDay("");
-            }}
+            onChange={(event) => setDay(event.target.value)}
           />
           <input type="time" value={time} aria-label="Uhrzeit" onChange={(event) => setTime(event.target.value)} />
           <input
+            type="text"
             value={category}
             placeholder="Kategorie"
             aria-label="Kategorie"
@@ -414,6 +441,7 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
             ★
           </button>
         </div>
+        {selectedDay && <p className="todo-compose-plan">Neue Aufgaben werden für {dayTitle(selectedDay)} eingeplant. Eine Frist kannst du oben separat setzen.</p>}
       </form>
 
       <div className="todo-filters">
@@ -452,17 +480,18 @@ export function TodoBoard({ visible, todos, selectedDay, onSelectDay }: TodoBoar
         </p>
       ) : null}
 
+      {sourceError && <p className="todo-error" role="alert">{sourceError}<button type="button" onClick={() => setSourceError("")} aria-label="Meldung schließen">×</button></p>}
       <div className="todo-list">
         {!todos.available ? (
           <div className="todo-notice">
-            <p>Die To-do-Liste lebt auf diesem Mac und ist nur in der lokalen JARVIS-App verfügbar.</p>
+            <p>Die To-do-Liste lebt auf diesem Mac und ist nur in der lokalen Personal Workspace-App verfügbar.</p>
           </div>
         ) : null}
 
         {todos.available && !todos.loading && !visibleTodos.length ? (
           <div className="todo-empty">
             <strong>Nichts offen.</strong>
-            <p>Sag „Jarvis, füg zu meiner To-do-Liste hinzu, dass ich einen Urlaub planen muss“ — oder tippe es oben ein.</p>
+            <p>Sag „Füg zu meiner To-do-Liste hinzu, dass ich einen Urlaub planen muss“ — oder tippe es oben ein.</p>
           </div>
         ) : null}
 
