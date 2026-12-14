@@ -141,7 +141,7 @@ export async function speakNative(
   }
   if (generation !== playbackGeneration) return;
 
-  const sampleRate = Number(response.headers.get("X-Jarvis-Sample-Rate")) || 24_000;
+  const sampleRate = Number(response.headers.get("X-Personal-Workspace-Sample-Rate")) || 24_000;
   const context = contextForPlayback();
   await context.resume();
 
