@@ -4,11 +4,11 @@ import { resolve } from "node:path";
 
 export const DEFAULT_INDEXER_PORT = 4318;
 export const DATABASE_FILE_NAME = "knowledge-index.sqlite3";
-export const DEV_DATABASE_DIRECTORY = ".jarvis-dev";
-export const PRODUCTION_DIRECTORY_NAME = "com.sissighn.jarvis";
+export const DEV_DATABASE_DIRECTORY = ".personal-workspace-dev";
+export const PRODUCTION_DIRECTORY_NAME = "com.sissighn.personal-workspace";
 
 export function indexerPort() {
-  const configured = Number(process.env.JARVIS_INDEXER_PORT);
+  const configured = Number(process.env.PERSONAL_WORKSPACE_INDEXER_PORT);
   return Number.isInteger(configured) && configured > 0 && configured <= 65535
     ? configured
     : DEFAULT_INDEXER_PORT;
@@ -19,9 +19,9 @@ export function indexerPort() {
  * keeps it inside the ignored project folder. The index never leaves this Mac.
  */
 export function databaseDirectory() {
-  const configured = process.env.JARVIS_CONFIG_DIR?.trim();
+  const configured = process.env.PERSONAL_WORKSPACE_CONFIG_DIR?.trim();
   if (configured) return resolve(configured);
-  if (process.env.JARVIS_INDEX_DIR?.trim()) return resolve(process.env.JARVIS_INDEX_DIR.trim());
+  if (process.env.PERSONAL_WORKSPACE_INDEX_DIR?.trim()) return resolve(process.env.PERSONAL_WORKSPACE_INDEX_DIR.trim());
   if (process.env.NODE_ENV === "production") {
     return resolve(homedir(), "Library/Application Support", PRODUCTION_DIRECTORY_NAME);
   }
