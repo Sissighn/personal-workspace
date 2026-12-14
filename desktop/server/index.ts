@@ -28,9 +28,9 @@ const DEFAULT_PORT = 4317;
 const MAX_BODY_BYTES = 64 * 1024 * 1024;
 
 function loadRuntimeEnvironment() {
-  const configuredDirectory = process.env.JARVIS_CONFIG_DIR?.trim();
+  const configuredDirectory = process.env.PERSONAL_WORKSPACE_CONFIG_DIR?.trim();
   const candidates = [
-    process.env.JARVIS_ENV_FILE?.trim(),
+    process.env.PERSONAL_WORKSPACE_ENV_FILE?.trim(),
     configuredDirectory ? resolve(configuredDirectory, ".env.local") : undefined,
     resolve(process.cwd(), ".env.local"),
   ].filter((candidate): candidate is string => Boolean(candidate));
@@ -145,7 +145,7 @@ const context: ExecutionContext = {
   passThroughOnException() {},
 };
 
-const configuredPort = Number(process.env.JARVIS_SERVER_PORT);
+const configuredPort = Number(process.env.PERSONAL_WORKSPACE_SERVER_PORT);
 const port = Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
   ? configuredPort
   : DEFAULT_PORT;
@@ -182,7 +182,7 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, "127.0.0.1", () => {
-  console.log(`JARVIS_SERVER_READY:${port}`);
+  console.log(`PERSONAL_WORKSPACE_SERVER_READY:${port}`);
 });
 
 function shutdown() {
