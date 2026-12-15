@@ -1,27 +1,23 @@
 import { openExternalUrl } from "@/features/desktop/links";
-import type { NotionStatus, WeatherPayload } from "../types";
+import type { WeatherPayload } from "../types";
 import type { LocalModelStatus } from "@/features/ai/types";
 
 type AppHeaderProps = {
   weather: WeatherPayload | null;
   weatherLoading: boolean;
   weatherError: string | null;
-  notionStatus: NotionStatus;
   modelStatus: LocalModelStatus;
-  syncing: boolean;
   onRetryWeather(): void;
-  onOpenNotionSetup(): void;
+  onOpenConnections(): void;
 };
 
 export function AppHeader({
   weather,
   weatherLoading,
   weatherError,
-  notionStatus,
   modelStatus,
-  syncing,
   onRetryWeather,
-  onOpenNotionSetup,
+  onOpenConnections,
 }: AppHeaderProps) {
   const modelReady = modelStatus.connected && modelStatus.modelAvailable;
   const modelLabel = modelReady ? "LOCAL AI" : modelStatus.connected ? "MODEL SETUP" : "LOCAL";
@@ -35,8 +31,7 @@ export function AppHeader({
         <div className="brand-block">
           <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
           <div>
-            <strong>JARVIS</strong>
-            <span>PERSONAL KNOWLEDGE INTERFACE</span>
+            <strong>Personal Workspace</strong>
           </div>
         </div>
         <section className={`weather-compact ${weatherLoading ? "is-loading" : ""}`} aria-live="polite" title={weatherError || undefined}>
@@ -71,11 +66,8 @@ export function AppHeader({
         </section>
       </div>
       <div className="system-meta">
-        <button
-          className={`notion-status-button ${notionStatus.connected ? "connected" : ""}`}
-          onClick={onOpenNotionSetup}
-        >
-          <i /> {syncing ? "SYNCING" : notionStatus.connected ? "NOTION READY" : "NOTION SETUP"}
+        <button type="button" className="integrations-button" aria-haspopup="dialog" onClick={onOpenConnections}>
+          Verbindungen
         </button>
         <span className={`live-dot ${modelReady ? "connected" : ""}`} title={modelTitle}><i /> {modelLabel}</span>
       </div>
