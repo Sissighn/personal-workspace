@@ -11,7 +11,7 @@ export type SpeechVoice = {
 };
 
 export const DEFAULT_VOICE_SETTINGS: VoiceSettings = { voiceUri: "", rate: 1, volume: 1 };
-export const VOICE_SETTINGS_KEY = "jarvis-voice-settings-v1";
+export const VOICE_SETTINGS_KEY = "personal-workspace-voice-settings-v1";
 
 export function speechSupported() {
   return typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined";
