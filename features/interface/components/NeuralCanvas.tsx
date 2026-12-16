@@ -1,25 +1,25 @@
 "use client";
 
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { ConceptEdge, ConceptNode, CoreState, ViewMode } from "../types";
 import { renderCoreFrame } from "../renderers/core-renderer";
-import { renderMapFrame } from "../renderers/map-renderer";
-import { createMapViewport, resetMapViewport, stepMapViewport, type Point } from "../map/map-viewport";
+import { placeMapConcepts, renderMapFrame } from "../renderers/map-renderer";
+import { createMapViewport, resetMapViewport, stepMapViewport } from "../map/map-viewport";
 import type { CanvasSize, MapPoint } from "../map/types";
 import { useMapInteractions } from "../hooks/useMapInteractions";
 import { MapControls } from "./MapControls";
-import { createForceSimulation, syncForceSimulation } from "../map/force-simulation";
 
-export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, selectedNodeId, highlightedNodeIds, onSelect }: {
+export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, selectedNodeId, highlightedNodeIds, onSelect, onClearSelection }: {
   state: CoreState;
   speechActivity: { current: number };
-  mode: ViewMode;
+  mode: Exclude<ViewMode, "tasks">;
   nodes: ConceptNode[];
   edges: ConceptEdge[];
   selectedNodeId: string;
   highlightedNodeIds: string[];
   onSelect: (node: ConceptNode) => void;
+  onClearSelection: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointerRef = useRef({ x: 0, y: 0, active: false });
@@ -36,17 +36,14 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
   });
   const coreBoundsRef = useRef({ x: 0, y: 0, radius: 0 });
   const mapPointsRef = useRef<MapPoint[]>([]);
-  // Trails outlive the draw effect so a graph update does not wipe the motion history.
-  const mapTrailsRef = useRef(new Map<string, Point[]>());
+  const mapRotationRef = useRef(0);
   const canvasSizeRef = useRef<CanvasSize>({ width: 0, height: 0 });
   const viewportRef = useRef(createMapViewport());
-  const forceSimulationRef = useRef(createForceSimulation(nodes, edges));
-  useEffect(() => syncForceSimulation(forceSimulationRef.current, nodes, edges), [nodes, edges]);
+  const mapConcepts = useMemo(() => mode === "map" ? placeMapConcepts(nodes) : [], [mode, nodes]);
+  const hasMapSelection = mapConcepts.some(({ node }) => node.id === selectedNodeId);
   const {
     hoveredNodeRef: mapHoveredNodeRef,
-    focusActive: mapFocusActive,
-    clearFocus: clearMapFocus,
-    focusSelection,
+    pressRef: mapPressRef,
     resetView: resetMapView,
     zoomIn: zoomMapIn,
     zoomOut: zoomMapOut,
@@ -55,17 +52,15 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
     onPointerUp: endMapPointer,
     onPointerCancel: cancelMapPointer,
     onPointerLeave: leaveMapPointer,
-    onWheel: zoomMapWithWheel,
     onDoubleClick: openMapNode,
     onKeyDown: handleMapKey,
   } = useMapInteractions({
-    mode,
     viewportRef,
     mapPointsRef,
     canvasSizeRef,
     selectedNodeId,
     onSelect,
-    forceSimulationRef,
+    onClearSelection,
   });
 
   useEffect(() => {
@@ -114,7 +109,11 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
       const nextWidth = Math.floor(width * dpr);
       const nextHeight = Math.floor(height * dpr);
       if (backingWidth === nextWidth && backingHeight === nextHeight) return;
-      const firstMeasurement = canvasSizeRef.current.width === 0 || canvasSizeRef.current.height === 0;
+      const lastSize = canvasSizeRef.current;
+      const firstMeasurement = lastSize.width === 0 || lastSize.height === 0;
+      if (mode === "map" && (lastSize.width !== width || lastSize.height !== height)) {
+        resetMapViewport(viewportRef.current, width, height, firstMeasurement);
+      }
       canvasSizeRef.current = { width, height };
       backingWidth = nextWidth;
       backingHeight = nextHeight;
@@ -122,19 +121,33 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
       canvas.height = nextHeight;
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
       particles.forEach((particle) => { particle.trail.length = 0; });
-      resetMapViewport(viewportRef.current, width, height, firstMeasurement);
     };
 
-
-
+    let lastMapFrame = {
+      width: 0, height: 0, dpr: 0, rotation: 0, zoom: 0, hovered: null as string | null,
+    };
     const draw = () => {
+      if (mode === "map") {
+        stepMapViewport(viewportRef.current, reduceMotion);
+        const hovered = mapHoveredNodeRef.current;
+        if (!reduceMotion && mapConcepts.length && !hasMapSelection && !hovered && !mapPressRef.current) {
+          mapRotationRef.current += 0.0012;
+        }
+        const rotation = mapRotationRef.current;
+        const { zoom } = viewportRef.current;
+        if (width === lastMapFrame.width && height === lastMapFrame.height && dpr === lastMapFrame.dpr
+          && rotation === lastMapFrame.rotation && zoom === lastMapFrame.zoom && hovered === lastMapFrame.hovered) {
+          animationFrame = requestAnimationFrame(draw);
+          return;
+        }
+        lastMapFrame = { width, height, dpr, rotation, zoom, hovered };
+      }
       context.clearRect(0, 0, width, height);
       const vignette = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, Math.max(width, height) * 0.7);
       vignette.addColorStop(0, "rgba(14,8,11,.08)");
       vignette.addColorStop(1, "rgba(0,0,0,.44)");
       context.fillStyle = vignette;
       context.fillRect(0, 0, width, height);
-      // Only the map replaces the core; the task workspace keeps the sphere between its rails.
       if (mode !== "map") {
         const hover = renderCoreFrame({
           context,
@@ -154,23 +167,18 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
         hoverX = hover.hoverX;
         hoverY = hover.hoverY;
       } else {
-        stepMapViewport(viewportRef.current, reduceMotion);
         renderMapFrame({
           context,
           width,
           height,
-          time,
-          nodes,
+          rotation: mapRotationRef.current,
+          concepts: mapConcepts,
           edges,
           selectedNodeId,
           highlightedNodeIds,
           hoveredNodeId: mapHoveredNodeRef.current,
           mapPoints: mapPointsRef,
-          trails: mapTrailsRef,
           viewport: viewportRef.current,
-          focusActive: mapFocusActive,
-          reducedMotion: reduceMotion,
-          simulation: forceSimulationRef.current,
         });
       }
       if (!reduceMotion) time += 0.012;
@@ -187,7 +195,7 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
       resizeObserver.disconnect();
       window.removeEventListener("resize", resize);
     };
-  }, [state, speechActivity, mode, nodes, edges, selectedNodeId, highlightedNodeIds, mapFocusActive, mapHoveredNodeRef]);
+  }, [state, speechActivity, mode, mapConcepts, hasMapSelection, edges, selectedNodeId, highlightedNodeIds, mapHoveredNodeRef, mapPressRef]);
 
   const isInsideCore = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -263,8 +271,8 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
         ref={canvasRef}
         className={`neural-canvas mode-${mode}`}
         aria-label={mode === "map"
-          ? "Interaktiver Wissensgraph. Ziehen zum Verschieben, Mausrad zum Zoomen."
-          : "Animierter neuronaler Jarvis-Kern"}
+          ? "Wissenskarte. Klicke einen Punkt an oder wähle ein Konzept mit den Pfeiltasten."
+          : "Animierter Kern von Personal Workspace"}
         tabIndex={mode === "map" ? 0 : -1}
         onPointerMove={updatePointer}
         onPointerLeave={(event) => {
@@ -281,21 +289,14 @@ export function NeuralCanvas({ state, speechActivity, mode, nodes, edges, select
           if (mode === "map") cancelMapPointer(event);
           else endCanvasInteraction(event);
         }}
-        onWheel={zoomMapWithWheel}
-        onDoubleClick={openMapNode}
-        onKeyDown={handleMapKey}
+        onDoubleClick={mode === "map" ? openMapNode : undefined}
+        onKeyDown={mode === "map" ? handleMapKey : undefined}
       />
-      {mode === "map" ? (
-        <MapControls
-          canFocus={nodes.some((node) => node.id === selectedNodeId && node.kind !== "system")}
-          focusActive={mapFocusActive}
-          onZoomIn={zoomMapIn}
-          onZoomOut={zoomMapOut}
-          onReset={resetMapView}
-          onFocus={focusSelection}
-          onClearFocus={clearMapFocus}
-        />
-      ) : null}
+      {mode === "map" && (mapConcepts.length ? (
+        <MapControls onZoomIn={zoomMapIn} onZoomOut={zoomMapOut} onReset={resetMapView} />
+      ) : (
+        <p className="map-empty">Keine Konzepte im Notion-Index.</p>
+      ))}
     </>
   );
 }
