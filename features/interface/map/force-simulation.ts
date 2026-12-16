@@ -65,7 +65,7 @@ export function moveForceNode(simulation: ForceSimulation, nodeId: string, dxPix
 
 export function releaseForceNode(simulation: ForceSimulation, nodeId: string) {
   const point = simulation.points.get(nodeId);
-  if (!point || nodeId === "jarvis-knowledge-root") return;
+  if (!point || nodeId === "personal-workspace-knowledge-root") return;
   point.pinned = false;
   simulation.alpha = Math.max(simulation.alpha, 0.2);
 }
