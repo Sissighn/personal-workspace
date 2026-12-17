@@ -1,10 +1,11 @@
-@import "../features/interface/styles/jarvis.css";
+@import "../features/interface/styles/personal-workspace.css";
 @import "../features/interface/styles/knowledge-answer.css";
 @import "../features/interface/styles/setup-dialog.css";
 @import "../features/interface/styles/tech-vocabulary.css";
 @import "../features/interface/styles/todos.css";
 @import "../features/interface/styles/voice-assistant.css";
 @import "../features/interface/styles/responsive.css";
+@import "../features/interface/styles/planning.css";
 
 @font-face {
   font-family: "Geist";
