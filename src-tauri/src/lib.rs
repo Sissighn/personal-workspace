@@ -79,7 +79,7 @@ fn configure_tray(app: &tauri::App) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&open, &autostart, &separator, &quit])?;
     let autostart_item = autostart.clone();
 
-    TrayIconBuilder::with_id("jarvis-tray")
+    TrayIconBuilder::with_id("personal-workspace-tray")
         .icon(tray_icon)
         .icon_as_template(true)
         .tooltip("Personal Workspace")
@@ -323,9 +323,9 @@ fn spawn_desktop_server(
 ) -> Result<CommandChild, tauri_plugin_shell::Error> {
     let (mut events, child) = app
         .shell()
-        .sidecar("jarvis-server")?
-        .env("JARVIS_SERVER_PORT", SERVER_PORT.to_string())
-        .env("JARVIS_CONFIG_DIR", app_data)
+        .sidecar("personal-workspace-server")?
+        .env("PERSONAL_WORKSPACE_SERVER_PORT", SERVER_PORT.to_string())
+        .env("PERSONAL_WORKSPACE_CONFIG_DIR", app_data)
         .spawn()?;
 
     tauri::async_runtime::spawn(async move {
