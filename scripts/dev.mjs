@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 
 const webArguments = ["run", "dev:web"];
-if (process.env.JARVIS_WEB_PORT) webArguments.push("--", "--host", "127.0.0.1", "--port", process.env.JARVIS_WEB_PORT);
+if (process.env.PERSONAL_WORKSPACE_WEB_PORT) webArguments.push("--", "--host", "127.0.0.1", "--port", process.env.PERSONAL_WORKSPACE_WEB_PORT);
 
 const processes = [
   spawn("npm", webArguments, { stdio: "inherit" }),
@@ -40,6 +40,6 @@ processes[2].on("exit", (code) => {
 
 processes[3].on("exit", (code) => {
   if (!shuttingDown && code !== 0) {
-    console.warn("The local voice service is unavailable; JARVIS falls back to the macOS voices.");
+    console.warn("The local voice service is unavailable; Personal Workspace falls back to the macOS voices.");
   }
 });

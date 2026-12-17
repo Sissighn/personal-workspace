@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 
 const projectRoot = process.cwd();
-const appDataDirectory = resolve(homedir(), "Library/Application Support/com.sissighn.jarvis");
+const appDataDirectory = resolve(homedir(), "Library/Application Support/com.sissighn.personal-workspace");
 const sourceEnvironment = resolve(projectRoot, ".env.local");
 const targetEnvironment = resolve(appDataDirectory, ".env.local");
 const modelName = "ggml-large-v3-q5_0.bin";
@@ -21,7 +21,7 @@ try {
   await chmod(targetEnvironment, 0o600);
   console.log(`Desktop configuration copied to ${targetEnvironment}`);
 } catch {
-  console.warn("No .env.local file was copied. JARVIS will use safe defaults and sample Notion data.");
+  console.warn("No .env.local file was copied. Personal Workspace will use safe defaults and sample Notion data.");
 }
 
 // The packaged app runs the service from Application Support, so this copy is what it starts.
