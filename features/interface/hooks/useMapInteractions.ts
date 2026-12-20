@@ -20,7 +20,7 @@ const HIT_RADIUS = 12;
 const CLICK_SLOP = 5;
 
 export function useMapInteractions({
-  viewportRef, mapPointsRef, canvasSizeRef, onSelect, onClearSelection,
+  viewportRef, mapPointsRef, canvasSizeRef, selectedNodeId, onSelect, onClearSelection,
 }: MapInteractionOptions) {
   const hoveredNodeRef = useRef<string | null>(null);
   const pressRef = useRef<{ id: number; x: number; y: number; node: ConceptNode | undefined } | null>(null);
@@ -83,7 +83,18 @@ export function useMapInteractions({
     else if (event.key === "+" || event.key === "=") zoom(1.18);
     else if (event.key === "-") zoom(1 / 1.18);
     else if (event.key === "0") resetView();
-    else return;
+    else if (["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key)) {
+      const { width, height } = canvasSizeRef.current;
+      const visiblePoints = mapPointsRef.current.filter(({ x, y }) => x >= 0 && x <= width && y >= 0 && y <= height);
+      if (visiblePoints.length) {
+        const index = visiblePoints.findIndex((point) => point.node.id === selectedNodeId);
+        const forward = event.key === "ArrowRight" || event.key === "ArrowDown";
+        const nextIndex = forward
+          ? (index + 1) % visiblePoints.length
+          : index < 1 ? visiblePoints.length - 1 : index - 1;
+        onSelect(visiblePoints[nextIndex].node);
+      }
+    } else return;
     event.preventDefault();
   }
 
