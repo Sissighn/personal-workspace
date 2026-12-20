@@ -1,18 +1,20 @@
-/** Responsive adaptations for the JARVIS interface. */
+/** Responsive adaptations for the Personal Workspace interface. */
 @media (max-width: 1180px) {
   :root {
+    --core-left-rail: clamp(255px, 26vw, 300px);
     --left-rail: 24px;
     --right-rail: 350px;
   }
   .index-panel { display: none; }
-  .context-panel, .briefing-panel, .vocabulary-carousel, .task-calendar { right: 20px; width: 310px; }
+  .briefing-panel, .vocabulary-carousel, .task-calendar { right: 20px; width: 310px; }
   .weather-details small { max-width: 220px; }
-  .view-tasks { --left-rail: clamp(300px, 30vw, 360px); }
+  .personal-workspace-shell:is(.view-core, .view-tasks) { --left-rail: var(--core-left-rail); }
   .todo-panel { left: 20px; width: calc(var(--left-rail) - 40px); }
 }
 
 @media (max-width: 820px) {
   :root {
+    --core-left-rail: 20px;
     --left-rail: 20px;
     --right-rail: 20px;
   }
@@ -20,12 +22,17 @@
   .topbar-left { gap: 16px; }
   .weather-compact { padding-left: 16px; }
   .weather-details small { max-width: 180px; }
-  .briefing-panel, .vocabulary-carousel, .context-panel, .task-calendar { display: none; }
-  /* Too narrow for two rails: the list stays, the month moves out of the way. */
-  .view-tasks { --left-rail: 20px; }
-  .todo-panel { top: 124px; right: 20px; bottom: 172px; left: 20px; width: auto; height: auto; }
-  .neural-canvas.mode-core, .neural-canvas.mode-map, .neural-canvas.mode-tasks { left: 20px; right: auto; width: calc(100% - 40px); opacity: 1; }
-  .map-controls { left: 34px; }
+  .briefing-panel, .vocabulary-carousel, .task-calendar { display: none; }
+  .personal-workspace-shell:is(.view-core, .view-tasks) {
+    --compact-stage-top: 124px;
+    --compact-stage-height: clamp(156px, 27svh, 230px);
+  }
+  .personal-workspace-shell:is(.view-core, .view-tasks) .visual-stage {
+    inset: var(--compact-stage-top) 0 auto;
+    height: var(--compact-stage-height);
+  }
+  .todo-panel { top: calc(var(--compact-stage-top) + var(--compact-stage-height)); right: 20px; bottom: 152px; left: 20px; width: auto; height: auto; overflow: auto; }
+  .todo-panel .todo-list { flex: 0 0 auto; overflow: visible; }
   .mode-switcher, .command-area, .core-status, .core-copy { left: 50%; }
   .command-area { width: min(720px, calc(100vw - 40px)); }
   .visual-stage { bottom: 154px; }
