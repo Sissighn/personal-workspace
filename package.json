@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "A local-first personal knowledge interface for Notion, semantic graph exploration, and focused daily context.",
+  "description": "A local-first macOS app for capturing thoughts, organizing tasks, and planning your day.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Sissighn/jarvis-knowledge-interface.git"
