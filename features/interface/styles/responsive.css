@@ -41,14 +41,13 @@
 
 @media (max-width: 680px) {
   :root {
+    --core-left-rail: 16px;
     --left-rail: 16px;
     --right-rail: 16px;
   }
-  .neural-canvas.mode-core, .neural-canvas.mode-map, .neural-canvas.mode-tasks { left: 16px; right: auto; width: calc(100% - 32px); opacity: 1; }
-  .todo-panel { left: 16px; right: 16px; bottom: 205px; padding: 14px; }
-  .map-controls { left: 28px; }
+  .todo-panel { left: 16px; right: 16px; padding: 14px; }
   .mode-switcher { left: 50%; }
-  .briefing-panel, .context-panel {
+  .briefing-panel {
     top: 124px;
     right: 16px;
     bottom: 205px;
@@ -59,7 +58,7 @@
     transform: translateY(8px);
     background: rgba(11, 6, 9, .96);
   }
-  .briefing-panel.is-visible, .context-panel.is-visible { transform: none; }
+  .briefing-panel.is-visible { transform: none; }
   .command-area { left: 50%; width: calc(100vw - 32px); }
   .core-status, .core-copy { left: 50%; opacity: .25; }
 }
