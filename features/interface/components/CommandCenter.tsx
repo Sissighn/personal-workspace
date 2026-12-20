@@ -82,7 +82,7 @@ export function CommandCenter({
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           placeholder={state === "listening" ? "recording — press stop when finished" : state === "transcribing" ? "transcribing your recording …" : "ask a question"}
-          aria-label="Jarvis befragen"
+          aria-label="Frage zu deinen Notizen"
           readOnly={state === "listening" || state === "transcribing"}
         />
         <button
@@ -103,7 +103,7 @@ export function CommandCenter({
           title={speechSupported
             ? state === "listening"
               ? "Aufnahme stoppen und transkribieren"
-              : state === "speaking" ? "Jarvis unterbrechen und sprechen" : "Mit Jarvis sprechen"
+              : state === "speaking" ? "Antwort unterbrechen und sprechen" : "Mit dem Sprachassistenten sprechen"
             : "Diese Ansicht kann nicht auf das Mikrofon zugreifen"}
         >
           <span className={state === "listening" ? "stop-icon" : "mic-icon"} />
