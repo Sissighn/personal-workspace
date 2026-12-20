@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Local-first personal knowledge interface for macOS"
 authors = ["Setayesh (Sissighn)"]
 license = "MIT"
-repository = "https://github.com/Sissighn/jarvis-knowledge-interface"
+repository = "https://github.com/Sissighn/personal-workspace"
 edition = "2024"
 rust-version = "1.89.0"
 
