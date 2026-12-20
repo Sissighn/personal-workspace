@@ -1,5 +1,5 @@
 [package]
-name = "jarvis"
+name = "personal-workspace"
 version = "0.1.0"
 description = "Local-first personal knowledge interface for macOS"
 authors = ["Setayesh (Sissighn)"]
@@ -11,7 +11,7 @@ rust-version = "1.89.0"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
-name = "jarvis_lib"
+name = "personal_workspace_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
