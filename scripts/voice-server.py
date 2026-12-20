@@ -206,8 +206,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header("Transfer-Encoding", "chunked")
-            self.send_header("X-Jarvis-Sample-Rate", str(first_rate))
-            self.send_header("X-Jarvis-Voice", voice["name"])
+            self.send_header("X-Personal-Workspace-Sample-Rate", str(first_rate))
+            self.send_header("X-Personal-Workspace-Voice", voice["name"])
             self.end_headers()
 
             try:
