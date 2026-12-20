@@ -78,9 +78,14 @@
 }
 
 @media (max-width: 580px) {
-  .jarvis-shell { min-height: 560px; }
+  .personal-workspace-shell { min-height: 560px; }
   .topbar { height: 62px; }
-  .brand-block > div span, .system-meta, .weather-details { display: none; }
+  .personal-workspace-shell { --command-bottom: 43px; }
+  .brand-block > div span, .system-meta .live-dot, .weather-details { display: none; }
+  .topbar { gap: 8px; padding-inline: 12px; }
+  .brand-block strong { font-size: 13px; }
+  .system-meta .integrations-button { letter-spacing: 0; }
+
   .brand-block { gap: 10px; }
   .topbar-left { width: 100%; justify-content: space-between; gap: 10px; }
   .weather-compact { grid-template-columns: auto auto; gap: 5px; padding-left: 12px; }
@@ -88,10 +93,9 @@
   .weather-temperature { font-size: 15px; }
   .weather-retry { font-size: 7px; }
   .visual-stage { inset: 62px 0 138px; }
+  .personal-workspace-shell:is(.view-core, .view-tasks) { --compact-stage-top: 100px; }
+  .todo-panel { bottom: 132px; }
   .mode-switcher { top: 76px; }
-  .map-controls { top: 72px; }
-  .context-panel p, .context-stats, .text-action, .keyword-list { display: none; }
-  .context-panel h2 { margin: 0; font-size: 16px; }
   .briefing-header { padding-bottom: 10px; }
   .briefing-header h2 { font-size: 16px; }
   .briefing-refresh { width: 28px; height: 28px; flex-basis: 28px; }
@@ -99,11 +103,7 @@
   .briefing-card { padding: 12px 0; }
   .briefing-card p, .briefing-topics, .briefing-sources { display: none; }
   .eyebrow { margin-bottom: 5px; }
-  .command-area { bottom: 43px; width: calc(100vw - 32px); }
-  .command-bar { height: 48px; }
-  .send-button, .mic-button { height: 46px; }
-  .send-button { width: 42px; }
-  .mic-button { width: 46px; }
+  .command-area { width: calc(100vw - 32px); }
   .answer-panel { max-height: 38svh; padding: 12px; }
   .answer-evidence p { font-size: 9px; }
   .answer-source-button { padding-block: 8px; }
@@ -112,7 +112,6 @@
   .quick-prompts { gap: 10px; overflow: hidden; justify-content: flex-start; }
   .quick-prompts button { flex: none; }
   .footer-line { inset-inline: 16px; height: 28px; }
-  .footer-line span:nth-child(2) { display: none; }
   .setup-backdrop { padding: 12px; }
   .setup-panel { max-height: calc(100svh - 24px); padding: 20px; }
   .connected-summary { grid-template-columns: 1fr; }
