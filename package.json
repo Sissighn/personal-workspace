@@ -25,7 +25,7 @@
     "dev:indexer": "tsx desktop/indexer/index.ts",
     "dev:speech": "node scripts/start-whisper-server.mjs",
     "dev:voice": "node scripts/start-voice-server.mjs",
-    "desktop:web": "JARVIS_WEB_PORT=4317 node scripts/dev.mjs",
+    "desktop:web": "PERSONAL_WORKSPACE_WEB_PORT=4317 node scripts/dev.mjs",
     "desktop:setup": "node scripts/setup-desktop.mjs",
     "desktop:sidecar": "node scripts/build-desktop-sidecar.mjs",
     "desktop:prepare": "npm run build && npm run desktop:sidecar",
