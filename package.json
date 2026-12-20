@@ -32,6 +32,7 @@
     "desktop:dev": "npm run desktop:prepare && node scripts/run-tauri.mjs dev",
     "desktop:check": "node scripts/run-cargo.mjs fmt --manifest-path src-tauri/Cargo.toml -- --check && node scripts/run-cargo.mjs check --manifest-path src-tauri/Cargo.toml",
     "desktop:build": "npm run desktop:setup && node scripts/run-tauri.mjs build --bundles app,dmg",
+    "desktop:update": "node scripts/run-tauri.mjs build --bundles app && node scripts/install-desktop.mjs",
     "setup:speech": "node scripts/setup-speech.mjs",
     "setup:voice": "node scripts/setup-voice.mjs",
     "build": "npm run prepare:fonts && WRANGLER_LOG_PATH=.wrangler/wrangler.log vinext build",
