@@ -6,7 +6,7 @@
   "description": "A local-first macOS app for capturing thoughts, organizing tasks, and planning your day.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Sissighn/jarvis-knowledge-interface.git"
+    "url": "git+https://github.com/Sissighn/personal-workspace.git"
   },
   "keywords": [
     "notion",
