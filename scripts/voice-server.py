@@ -6,7 +6,7 @@ per sentence would put that in front of every answer, so they live in this small
 service instead, the same shape the local Whisper service already has.
 
 Audio leaves as raw little-endian float32 mono, chunk by chunk while it is being generated.
-The interface plays each chunk as it arrives, which is what keeps the wait before JARVIS
+The interface plays each chunk as it arrives, which is what keeps the wait before Personal Workspace
 starts speaking at roughly half a second instead of the full synthesis time.
 
 The service binds to 127.0.0.1 only. Nothing it receives or produces leaves this Mac.
@@ -219,7 +219,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(b"%X\r\n%s\r\n" % (len(payload), payload))
                 self.wfile.write(b"0\r\n\r\n")
             except (BrokenPipeError, ConnectionResetError):
-                # The user interrupted JARVIS mid-sentence; the rest of the audio is waste.
+                # The user interrupted Personal Workspace mid-sentence; the rest of the audio is waste.
                 pass
 
 
