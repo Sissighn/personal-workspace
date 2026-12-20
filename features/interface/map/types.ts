@@ -4,8 +4,7 @@ export type MapPoint = {
   node: ConceptNode;
   x: number;
   y: number;
-  worldX: number;
-  worldY: number;
+  depth: number;
 };
 
 export type CanvasSize = { width: number; height: number };

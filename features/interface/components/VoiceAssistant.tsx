@@ -20,15 +20,10 @@ type VoiceAssistantProps = {
   activeVoice: SpeechVoice | null;
   captureMode: "browser" | "native" | "unavailable";
   localStatus: LocalActionStatus | null;
-  connectingSpotify: boolean;
-  connectingGoogle: boolean;
   onConfirm(approved: boolean): void;
   onStopSpeaking(): void;
   onSettingsChange(settings: Partial<VoiceSettings>): void;
-  onConnectSpotify(): void;
-  onDisconnectSpotify(): void;
-  onConnectGoogle(): void;
-  onDisconnectGoogle(): void;
+  onOpenConnections(): void;
   onClearError(): void;
   onClose(): void;
 };
@@ -54,26 +49,18 @@ export function VoiceAssistant({
   activeVoice,
   captureMode,
   localStatus,
-  connectingSpotify,
-  connectingGoogle,
   onConfirm,
   onStopSpeaking,
   onSettingsChange,
-  onConnectSpotify,
-  onDisconnectSpotify,
-  onConnectGoogle,
-  onDisconnectGoogle,
+  onOpenConnections,
   onClearError,
   onClose,
 }: VoiceAssistantProps) {
-  const spotify = localStatus?.spotify;
-  const google = localStatus?.google;
-
   return (
     <section className={`voice-assistant phase-${phase}`} aria-label="Sprachassistent" aria-live="polite">
       <header className="voice-header">
         <div>
-          <span>JARVIS SPRACHASSISTENT</span>
+          <span>SPRACHASSISTENT</span>
           <strong>{PHASE_LABEL[phase]}</strong>
         </div>
         <div className="voice-header-actions">
@@ -112,7 +99,7 @@ export function VoiceAssistant({
 
       {reply && !pending && (
         <p className="voice-reply">
-          <span>JARVIS</span>
+          <span>Personal Workspace</span>
           {reply}
         </p>
       )}
@@ -176,46 +163,10 @@ export function VoiceAssistant({
           {activeVoice ? `STIMME · ${activeVoice.name}` : "STIMME WIRD GELADEN"}
         </span>
         {!voiceOutputSupported && <span className="is-warning">Diese Ansicht bietet keine Sprachausgabe.</span>}
-        {localStatus === null ? (
-          <span>Aktionen auf diesem Mac sind nur in der lokalen App verfügbar.</span>
-        ) : (
-          <>
-            <span>{localStatus.available ? "MAC-AKTIONEN AKTIV" : "MAC-AKTIONEN INAKTIV"}</span>
-            {spotify?.connected ? (
-              <span className="is-connected">
-                SPOTIFY {spotify.accountName ? `· ${spotify.accountName}` : ""}
-                {spotify.premium === false ? " · KEIN PREMIUM" : ""}
-                <button type="button" onClick={onDisconnectSpotify}>TRENNEN</button>
-              </span>
-            ) : (
-              <span>
-                SPOTIFY {spotify?.configured ? "NICHT VERBUNDEN" : "OHNE CLIENT-ID"}
-                {spotify?.configured && (
-                  <button type="button" onClick={onConnectSpotify} disabled={connectingSpotify}>
-                    {connectingSpotify ? "WARTE AUF ANMELDUNG …" : "VERBINDEN"}
-                  </button>
-                )}
-              </span>
-            )}
-            {spotify?.error && <span className="is-warning">{spotify.error}</span>}
-            {google?.connected ? (
-              <span className="is-connected">
-                GOOGLE {google.accountEmail ? `· ${google.accountEmail}` : ""} · KEIN MAILVERSAND
-                <button type="button" onClick={onDisconnectGoogle}>TRENNEN</button>
-              </span>
-            ) : (
-              <span>
-                GOOGLE {google?.configured ? "NICHT VERBUNDEN" : "OHNE CLIENT-ID"}
-                {google?.configured && (
-                  <button type="button" onClick={onConnectGoogle} disabled={connectingGoogle}>
-                    {connectingGoogle ? "WARTE AUF ANMELDUNG …" : "VERBINDEN"}
-                  </button>
-                )}
-              </span>
-            )}
-            {google?.error && <span className="is-warning">{google.error}</span>}
-          </>
-        )}
+        {localStatus?.available && <span>MAC-AKTIONEN AKTIV</span>}
+        <button className="plain-action" type="button" aria-haspopup="dialog" onClick={onOpenConnections}>
+          Verbindungen verwalten
+        </button>
       </div>
     </section>
   );

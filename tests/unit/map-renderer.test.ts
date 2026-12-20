@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { renderMapFrame } from "../../features/interface/renderers/map-renderer";
-import { createForceSimulation } from "../../features/interface/map/force-simulation";
+import { placeMapConcepts, renderMapFrame } from "../../features/interface/renderers/map-renderer";
 import { createMapViewport } from "../../features/interface/map/map-viewport";
-import type { Point } from "../../features/interface/map/map-viewport";
 import type { MapPoint } from "../../features/interface/map/types";
 import type { ConceptEdge, ConceptNode } from "../../features/interface/types";
 
@@ -30,74 +28,55 @@ function concept(id: string, group: string, importance: number): ConceptNode {
   };
 }
 
-const ROOT: ConceptNode = { ...concept("jarvis-knowledge-root", "System", 1), kind: "system" };
+const ROOT: ConceptNode = { ...concept("personal-workspace-knowledge-root", "System", 1), kind: "system" };
 const NODES: ConceptNode[] = [ROOT, concept("alpha", "Design", 0.95), concept("beta", "Design", 0.6), concept("gamma", "Code", 0.8)];
 function edge(source: string, target: string, type: ConceptEdge["type"], weight: number, explicit: boolean): ConceptEdge {
   return { source, target, type, weight, explicit, reason: "test", evidenceCount: 1 };
 }
 
 const EDGES: ConceptEdge[] = [
-  edge("jarvis-knowledge-root", "alpha", "root", 0.5, false),
+  edge("personal-workspace-knowledge-root", "alpha", "root", 0.5, false),
   edge("alpha", "beta", "notion_relation", 0.8, true),
   edge("beta", "gamma", "co_occurrence", 0.4, false),
 ];
 
-function renderFrames(count: number, { reducedMotion = false, nodes = NODES, edges = EDGES } = {}) {
+function render({ rotation = 0, selectedNodeId = "", nodes = NODES, edges = EDGES } = {}) {
   const { context, operations } = stubContext();
   const mapPoints = { current: [] as MapPoint[] };
-  const trails = { current: new Map<string, Point[]>() };
-  const simulation = createForceSimulation(nodes, edges);
-  const viewport = createMapViewport(1200, 700);
-  for (let frame = 0; frame < count; frame++) {
-    renderMapFrame({
-      context, width: 1200, height: 700, time: frame * 0.012, nodes, edges,
-      selectedNodeId: "alpha", highlightedNodeIds: ["beta"],
-      hoveredNodeId: frame % 2 ? "gamma" : null,
-      mapPoints, trails, viewport, focusActive: frame > count / 2, reducedMotion, simulation,
-    });
-  }
-  return { mapPoints, trails, operations };
+  renderMapFrame({
+    context, width: 1200, height: 700, rotation, concepts: placeMapConcepts(nodes), edges,
+    selectedNodeId, highlightedNodeIds: [], hoveredNodeId: null,
+    mapPoints, viewport: createMapViewport(1200, 700),
+  });
+  return { points: mapPoints.current, operations };
 }
 
-test("keeps every projected map point finite across an animated run", () => {
-  const { mapPoints } = renderFrames(60);
-
-  assert.equal(mapPoints.current.length, NODES.length);
-  for (const point of mapPoints.current) {
-    assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y), `${point.node.id} has a non-finite screen position`);
-    assert.ok(Number.isFinite(point.worldX) && Number.isFinite(point.worldY), `${point.node.id} has a non-finite world position`);
+test("spreads concepts across the visible sphere and excludes the index root", () => {
+  const nodes = [ROOT, ...Array.from({ length: 180 }, (_, index) => concept(`node-${index}`, "Test", 0.6))];
+  const { points } = render({ nodes });
+  assert.equal(points.length, 180);
+  assert.ok(points.every((point) => point.node.kind === "concept" && Number.isFinite(point.depth)));
+  for (const point of points) {
+    assert.ok(point.x > 0 && point.x < 1200 && point.y > 0 && point.y < 700);
   }
+  assert.ok(points.filter(({ x, y }) => Math.hypot(x - 600, y - 342) < 160).length > 45);
+  assert.deepEqual(render({ nodes: [...nodes].reverse() }).points, points);
 });
 
-test("draws the core sphere primitives: bowed links, glows and a halo", () => {
-  const { operations } = renderFrames(3);
-
-  // Curved links and radial glows are what make the map read like the core sphere.
-  assert.ok(operations.includes("quadraticCurveTo"));
+test("shows real relationships and shared core sphere primitives", () => {
+  const { operations } = render({ selectedNodeId: "alpha" });
+  assert.equal(operations.filter((operation) => operation === "quadraticCurveTo").length, 1);
   assert.ok(operations.includes("createRadialGradient"));
-  assert.ok(operations.includes("fillRect"));
+  assert.ok(operations.includes("arc"));
   assert.ok(operations.includes("lineTo"));
 });
 
-test("caps motion trails and forgets concepts that left the graph", () => {
-  const { trails } = renderFrames(60);
-
-  assert.ok(trails.current.size > 0);
-  for (const [id, trail] of trails.current) {
-    assert.ok(trail.length <= 16, `${id} kept ${trail.length} trail points`);
-  }
-
-  const { trails: pruned } = renderFrames(4, { nodes: [ROOT], edges: [] });
-  assert.deepEqual([...pruned.current.keys()], [ROOT.id]);
+test("selection keeps points in place", () => {
+  const initial = render({ rotation: 0.7 }).points;
+  assert.deepEqual(render({ rotation: 0.7, selectedNodeId: "beta" }).points, initial);
+  assert.notDeepEqual(render({ rotation: 0.8 }).points, initial);
 });
 
-test("renders without motion trails when reduced motion is requested", () => {
-  const { trails, mapPoints } = renderFrames(20, { reducedMotion: true });
-
-  assert.equal(trails.current.size, 0);
-  assert.equal(mapPoints.current.length, NODES.length);
-});
-
-test("renders an empty knowledge graph without throwing", () => {
-  assert.doesNotThrow(() => renderFrames(2, { nodes: [ROOT], edges: [] }));
+test("renders an empty knowledge graph without clickable points", () => {
+  assert.deepEqual(render({ nodes: [ROOT], edges: [] }).points, []);
 });

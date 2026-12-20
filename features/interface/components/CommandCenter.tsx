@@ -1,4 +1,5 @@
-import type { FormEvent, ReactNode } from "react";
+import { useRef, type FormEvent, type ReactNode } from "react";
+import { parseCapture } from "@/features/todos/planning";
 import type { KnowledgeAnswer } from "@/features/knowledge/answer";
 import type { CoreState } from "../types";
 import { KnowledgeAnswerPanel } from "./KnowledgeAnswerPanel";
@@ -16,7 +17,12 @@ type CommandCenterProps = {
   onToggleListening(): void;
   onClearSpeechError(): void;
   onCloseAnswer(): void;
-  onRunPrompt(prompt: string): void;
+  capture: { text: string; sourceUrl: string } | null;
+  captureStatus: string;
+  captureBusy: boolean;
+  onToggleCapture(): void;
+  onCaptureChange(text: string): void;
+  onCaptureSubmit(event: FormEvent): void;
 };
 
 export function CommandCenter({
@@ -32,8 +38,10 @@ export function CommandCenter({
   onToggleListening,
   onClearSpeechError,
   onCloseAnswer,
-  onRunPrompt,
+  capture, captureStatus, captureBusy, onToggleCapture, onCaptureChange, onCaptureSubmit,
 }: CommandCenterProps) {
+  const captureForm = useRef<HTMLFormElement>(null);
+  const draft = capture ? parseCapture(capture.text) : null;
   return (
     <section className="command-area">
       {voicePanel}
@@ -48,8 +56,28 @@ export function CommandCenter({
           <b>{state === "transcribing" ? "LOCAL STT" : "QWEN 3.5"}</b>
         </div>
       )}
+      {capture && (
+        <form className="quick-capture" ref={captureForm} onSubmit={onCaptureSubmit}>
+          <label htmlFor="capture-task">Aufgabe erfassen</label>
+          <textarea id="capture-task" autoFocus value={capture.text} maxLength={1600} placeholder="Was musst du erledigen?"
+            onChange={(event) => onCaptureChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") onToggleCapture();
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                if (draft?.title && !captureBusy) captureForm.current?.requestSubmit();
+              }
+            }} />
+          {draft?.steps.length ? <p>{draft.steps.length} {draft.steps.length === 1 ? "Unterpunkt erkannt" : "Unterpunkte erkannt"}</p> : null}
+          {capture.sourceUrl && <p>Quelle wird mitgespeichert.</p>}
+          <div className="workspace-actions"><button type="submit" disabled={!draft?.title || captureBusy}>Speichern</button>
+            <button type="button" onClick={onToggleCapture}>Schließen</button></div>
+          {captureStatus && <p role="status">{captureStatus}</p>}
+        </form>
+      )}
       <form className={`command-bar state-${state}`} onSubmit={onSubmit} aria-busy={state === "thinking" || state === "transcribing"}>
-        <span className="prompt-symbol">›</span>
+        <button type="button" className="capture-button" aria-label="Aufgabe erfassen" title="Aufgabe erfassen"
+          aria-expanded={Boolean(capture)} onClick={onToggleCapture}>+</button>
         <input
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
@@ -82,11 +110,6 @@ export function CommandCenter({
           {state === "listening" && <span className="mic-label">STOP</span>}
         </button>
       </form>
-      <div className="quick-prompts">
-        <button type="button" onClick={() => onRunPrompt("Welche zentralen Konzepte gibt es in meinem ausgewählten Wissen?")}>KONZEPTE FINDEN</button>
-        <button type="button" onClick={() => onRunPrompt("Welche wichtigen Zusammenhänge gibt es zwischen meinen Notizen?")}>ZUSAMMENHÄNGE</button>
-        <button type="button" onClick={() => onRunPrompt("Was weiß ich über meine nächste Prüfung?")}>PRÜFUNGSWISSEN</button>
-      </div>
     </section>
   );
 }

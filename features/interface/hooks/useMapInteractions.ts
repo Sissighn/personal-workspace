@@ -1,228 +1,107 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useRef } from "react";
 import type React from "react";
 import { openExternalUrl } from "@/features/desktop/links";
-import type { ConceptNode, ViewMode } from "../types";
+import type { ConceptNode } from "../types";
 import type { CanvasSize, MapPoint } from "../map/types";
-import { moveForceNode, releaseForceNode, type ForceSimulation } from "../map/force-simulation";
-import {
-  focusMapOn,
-  mapSceneCenter,
-  panMap,
-  resetMapViewport,
-  zoomMapAt,
-  type MapViewport,
-} from "../map/map-viewport";
+import { mapSceneCenter, resetMapViewport, zoomMapAt, type MapViewport } from "../map/map-viewport";
 
 type MapInteractionOptions = {
-  mode: ViewMode;
   viewportRef: React.MutableRefObject<MapViewport>;
   mapPointsRef: React.MutableRefObject<MapPoint[]>;
   canvasSizeRef: React.MutableRefObject<CanvasSize>;
   selectedNodeId: string;
-  onSelect: (node: ConceptNode) => void;
-  forceSimulationRef: React.MutableRefObject<ForceSimulation>;
+  onSelect(node: ConceptNode): void;
+  onClearSelection(): void;
 };
 
-const HIT_RADIUS = 26;
+const HIT_RADIUS = 12;
+const CLICK_SLOP = 5;
 
 export function useMapInteractions({
-  mode,
-  viewportRef,
-  mapPointsRef,
-  canvasSizeRef,
-  selectedNodeId,
-  onSelect,
-  forceSimulationRef,
+  viewportRef, mapPointsRef, canvasSizeRef, onSelect, onClearSelection,
 }: MapInteractionOptions) {
   const hoveredNodeRef = useRef<string | null>(null);
-  const [focusActive, setFocusActive] = useState(false);
-  const gestureRef = useRef({
-    dragging: false,
-    moved: false,
-    pointerId: -1,
-    lastX: 0,
-    lastY: 0,
-    startX: 0,
-    startY: 0,
-    nodeId: null as string | null,
-  });
+  const pressRef = useRef<{ id: number; x: number; y: number; node: ConceptNode | undefined } | null>(null);
 
-  const localPoint = useCallback((event: React.PointerEvent<HTMLCanvasElement> | React.WheelEvent<HTMLCanvasElement>) => {
+  function hitAt(event: React.MouseEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  }, []);
-
-  const closestPoint = useCallback((x: number, y: number, threshold = HIT_RADIUS) => {
-    let closest: MapPoint | null = null;
-    let closestDistance = threshold;
+    let closest: MapPoint | undefined;
+    let bestDistance = HIT_RADIUS;
+    // The points are drawn rear to front, so ties favour the point closest to the viewer.
     for (const point of mapPointsRef.current) {
-      const distance = Math.hypot(point.x - x, point.y - y);
-      if (distance < closestDistance) {
-        closest = point;
-        closestDistance = distance;
-      }
+      const distance = Math.hypot(point.x - (event.clientX - rect.left), point.y - (event.clientY - rect.top));
+      if (distance > bestDistance) continue;
+      closest = point;
+      bestDistance = distance;
     }
-    return closest;
-  }, [mapPointsRef]);
+    return closest?.node;
+  }
 
-  const clearFocus = useCallback(() => setFocusActive(false), []);
+  function zoom(factor: number) {
+    const { width, height } = canvasSizeRef.current;
+    const center = mapSceneCenter(width, height);
+    const viewport = viewportRef.current;
+    zoomMapAt(viewport, center, center, viewport.targetZoom * factor);
+  }
 
-  const resetView = useCallback(() => {
+  function resetView() {
     const { width, height } = canvasSizeRef.current;
     resetMapViewport(viewportRef.current, width, height);
-    setFocusActive(false);
-  }, [canvasSizeRef, viewportRef]);
+  }
 
-  const zoomAtCenter = useCallback((factor: number) => {
-    const { width, height } = canvasSizeRef.current;
-    const center = mapSceneCenter(width, height);
-    zoomMapAt(
-      viewportRef.current,
-      center,
-      center,
-      viewportRef.current.targetZoom * factor,
-    );
-  }, [canvasSizeRef, viewportRef]);
+  function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
+    const hit = hitAt(event);
+    hoveredNodeRef.current = hit?.id ?? null;
+    event.currentTarget.style.cursor = hit ? "pointer" : "default";
+  }
 
-  const focusSelection = useCallback(() => {
-    const selected = mapPointsRef.current.find((point) => point.node.id === selectedNodeId);
-    if (!selected) return;
-    const { width, height } = canvasSizeRef.current;
-    const center = mapSceneCenter(width, height);
-    focusMapOn(
-      viewportRef.current,
-      { x: selected.worldX, y: selected.worldY },
-      center,
-    );
-    setFocusActive(true);
-  }, [canvasSizeRef, mapPointsRef, selectedNodeId, viewportRef]);
+  function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    pressRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, node: hitAt(event) };
+  }
 
-  const onPointerMove = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (mode !== "map") return;
-    const gesture = gestureRef.current;
-    const point = localPoint(event);
-    if (gesture.dragging) {
-      const deltaX = event.clientX - gesture.lastX;
-      const deltaY = event.clientY - gesture.lastY;
-      if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 4) gesture.moved = true;
-      const { width, height } = canvasSizeRef.current;
-      if (gesture.nodeId) {
-        moveForceNode(forceSimulationRef.current, gesture.nodeId, deltaX, deltaY, viewportRef.current.zoom);
-      } else {
-        panMap(viewportRef.current, deltaX, deltaY, width, height);
-        viewportRef.current.x = viewportRef.current.targetX;
-        viewportRef.current.y = viewportRef.current.targetY;
-      }
-      gesture.lastX = event.clientX;
-      gesture.lastY = event.clientY;
-      hoveredNodeRef.current = null;
-      event.currentTarget.style.cursor = "grabbing";
-      return;
-    }
-    const closest = closestPoint(point.x, point.y);
-    hoveredNodeRef.current = closest?.node.id ?? null;
-    event.currentTarget.style.cursor = closest ? "pointer" : "grab";
-  }, [canvasSizeRef, closestPoint, forceSimulationRef, localPoint, mode, viewportRef]);
+  function onPointerUp(event: React.PointerEvent<HTMLCanvasElement>) {
+    const press = pressRef.current;
+    if (!press || event.pointerId !== press.id) return;
+    pressRef.current = null;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > CLICK_SLOP) return;
+    const hit = hitAt(event);
+    if (hit && hit.id === press.node?.id) onSelect(hit);
+    else if (!hit && !press.node) onClearSelection();
+  }
 
-  const onPointerDown = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (mode !== "map" || event.button !== 0) return;
-    const point = localPoint(event);
-    const hit = closestPoint(point.x, point.y);
-    if (hit) {
-      onSelect(hit.node);
-      setFocusActive(true);
-    }
-    const gesture = gestureRef.current;
-    gesture.dragging = true;
-    gesture.moved = false;
-    gesture.pointerId = event.pointerId;
-    gesture.lastX = event.clientX;
-    gesture.lastY = event.clientY;
-    gesture.startX = event.clientX;
-    gesture.startY = event.clientY;
-    gesture.nodeId = hit?.node.kind === "concept" ? hit.node.id : null;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.style.cursor = "grabbing";
-  }, [closestPoint, localPoint, mode, onSelect]);
-
-  const endPointer = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
-    if (mode !== "map") return;
-    const gesture = gestureRef.current;
-    if (!gesture.dragging) return;
-    const wasMoved = gesture.moved;
-    const nodeId = gesture.nodeId;
-    gesture.dragging = false;
-    gesture.nodeId = null;
-    if (nodeId) releaseForceNode(forceSimulationRef.current, nodeId);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    event.currentTarget.style.cursor = "grab";
-    if (!wasMoved && !nodeId) setFocusActive(false);
-  }, [forceSimulationRef, mode]);
-
-  const onWheel = useCallback((event: React.WheelEvent<HTMLCanvasElement>) => {
-    if (mode !== "map") return;
-    event.preventDefault();
-    const point = localPoint(event);
-    const { width, height } = canvasSizeRef.current;
-    const factor = Math.exp(-event.deltaY * 0.0014);
-    zoomMapAt(
-      viewportRef.current,
-      point,
-      mapSceneCenter(width, height),
-      viewportRef.current.targetZoom * factor,
-    );
-  }, [canvasSizeRef, localPoint, mode, viewportRef]);
-
-  const onDoubleClick = useCallback((event: React.MouseEvent<HTMLCanvasElement>) => {
-    if (mode !== "map") return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const hit = closestPoint(event.clientX - rect.left, event.clientY - rect.top, 32);
-    if (hit?.node.kind !== "system" && hit?.node.notionUrl) {
-      void openExternalUrl(hit.node.notionUrl);
-    }
-  }, [closestPoint, mode]);
-
-  const onPointerLeave = useCallback((event: React.PointerEvent<HTMLCanvasElement>) => {
+  function clearPointer(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (pressRef.current?.id === event.pointerId) pressRef.current = null;
     hoveredNodeRef.current = null;
-    if (mode === "map" && !gestureRef.current.dragging) event.currentTarget.style.cursor = "grab";
-  }, [mode]);
+    event.currentTarget.style.cursor = "default";
+  }
 
-  const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (mode !== "map") return;
-    if (event.key === "Escape") {
-      clearFocus();
-    } else if (event.key === "+" || event.key === "=") {
-      event.preventDefault();
-      zoomAtCenter(1.18);
-    } else if (event.key === "-") {
-      event.preventDefault();
-      zoomAtCenter(1 / 1.18);
-    } else if (event.key === "0") {
-      event.preventDefault();
-      resetView();
-    } else if (event.key.toLocaleLowerCase("de-DE") === "f") {
-      event.preventDefault();
-      focusSelection();
-    }
-  }, [clearFocus, focusSelection, mode, resetView, zoomAtCenter]);
+  function onKeyDown(event: React.KeyboardEvent<HTMLCanvasElement>) {
+    if (event.key === "Escape") onClearSelection();
+    else if (event.key === "+" || event.key === "=") zoom(1.18);
+    else if (event.key === "-") zoom(1 / 1.18);
+    else if (event.key === "0") resetView();
+    else return;
+    event.preventDefault();
+  }
 
   return {
     hoveredNodeRef,
-    focusActive,
-    clearFocus,
-    focusSelection,
-    resetView,
-    zoomIn: () => zoomAtCenter(1.18),
-    zoomOut: () => zoomAtCenter(1 / 1.18),
+    pressRef,
     onPointerMove,
     onPointerDown,
-    onPointerUp: endPointer,
-    onPointerCancel: endPointer,
-    onPointerLeave,
-    onWheel,
-    onDoubleClick,
+    onPointerUp,
+    onPointerCancel: clearPointer,
+    onPointerLeave: clearPointer,
     onKeyDown,
+    onDoubleClick(event: React.MouseEvent<HTMLCanvasElement>) {
+      const hit = hitAt(event);
+      if (hit?.notionUrl) void openExternalUrl(hit.notionUrl);
+    },
+    zoomIn: () => zoom(1.18),
+    zoomOut: () => zoom(1 / 1.18),
+    resetView,
   };
 }

@@ -6,17 +6,22 @@ import { rememberConversationTurn, retrievalContextFromHistory } from "@/feature
 import type { ConversationTurn } from "@/features/ai/types";
 import { answerFromChunks, type KnowledgeAnswer } from "@/features/knowledge/answer";
 import { searchIndexedKnowledge } from "@/features/knowledge/client";
+import { parseCapture, offsetDay } from "@/features/todos/planning";
+import { MapWorkspace } from "./MapWorkspace";
+import { TodayPanel } from "./TodayPanel";
+import { usePlannerEvents } from "../hooks/usePlannerEvents";
 import { NeuralCanvas } from "./NeuralCanvas";
+import { ConnectionsDialog } from "./ConnectionsDialog";
 import { AppHeader } from "./AppHeader";
 import { CommandCenter } from "./CommandCenter";
-import { KnowledgePanels } from "./KnowledgePanels";
+import { ConceptDetails, KnowledgeIndex } from "./KnowledgePanels";
 import { MorningBriefing } from "./MorningBriefing";
 import { NotionSetupDialog } from "./NotionSetupDialog";
 import { TaskCalendar } from "./TaskCalendar";
 import { TechVocabularyCarousel } from "./TechVocabularyCarousel";
 import { TodoBoard } from "./TodoBoard";
 import { VoiceAssistant } from "./VoiceAssistant";
-import { useJarvisData } from "../hooks/useJarvisData";
+import { useWorkspaceData } from "../hooks/useWorkspaceData";
 import { useKnowledgeIndex } from "../hooks/useKnowledgeIndex";
 import { useTodos } from "../hooks/useTodos";
 import { useVoiceAssistant } from "../hooks/useVoiceAssistant";
@@ -25,7 +30,7 @@ import type { ConceptDetail, ConceptNode, CoreState, NotionStatus, ViewMode } fr
 const DISCONNECTED_NOTION: NotionStatus = { configured: false, connected: false };
 const NUMBER_FORMAT = new Intl.NumberFormat("de-DE");
 const EMPTY_SYSTEM_NODE: ConceptNode = {
-  id: "jarvis-knowledge-root",
+  id: "personal-workspace-knowledge-root",
   label: "WISSEN",
   description: "Wähle im Setup deine Notion-Datenbanken aus.",
   category: "System",
@@ -41,13 +46,18 @@ const EMPTY_SYSTEM_NODE: ConceptNode = {
   size: 7,
 };
 
-export function JarvisInterface() {
+export function WorkspaceInterface() {
   const [queryState, setQueryState] = useState<"idle" | "thinking">("idle");
   const [mode, setMode] = useState<ViewMode>("core");
   const [query, setQuery] = useState("");
   const [answer, setAnswer] = useState<KnowledgeAnswer | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState("");
+  const [taskFocus, setTaskFocus] = useState({ id: "", sequence: 0 });
+  const [capture, setCapture] = useState<{ text: string; sourceUrl: string } | null>(null);
+  const [captureStatus, setCaptureStatus] = useState("");
+  const [mobileCalendar, setMobileCalendar] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [loadedDetail, setLoadedDetail] = useState<{ conceptId: string; detail: ConceptDetail | null }>({
     conceptId: "",
@@ -76,12 +86,11 @@ export function JarvisInterface() {
     loadWeather,
     modelStatus,
     footerDate,
-  } = useJarvisData();
+  } = useWorkspaceData();
 
   const knowledge = useKnowledgeIndex();
   const { nodes, edges, coverage, status: indexStatus, loadConceptDetail } = knowledge;
   const notionStatus = indexStatus?.notion ?? DISCONNECTED_NOTION;
-  const syncing = Boolean(indexStatus?.running);
 
   useEffect(() => () => answerControllerRef.current?.abort(), []);
 
@@ -91,7 +100,7 @@ export function JarvisInterface() {
     return selected ?? nodes.find((node) => node.kind === "system") ?? EMPTY_SYSTEM_NODE;
   }, [nodes, selectedNodeId]);
 
-  const conceptId = selectedNode?.kind === "concept" ? selectedNode.id : "";
+  const conceptId = mode === "map" && selectedNode.kind === "concept" ? selectedNode.id : "";
   useEffect(() => {
     if (!conceptId) return;
     let active = true;
@@ -186,6 +195,11 @@ export function JarvisInterface() {
 
   const assistant = useVoiceAssistant();
   const todos = useTodos();
+  const today = todos.now.slice(0, 10);
+  const googleStatus = assistant.localStatus?.google;
+  const googleConnected = googleStatus && googleStatus.connected && !googleStatus.needsReauthentication;
+  const calendarRevision = String(googleConnected) + todos.todos.map((todo) => `${todo.calendarEventId}/${todo.planCalendarEventId ?? ""}`).filter((link) => link !== "/").join(",");
+  const dailyCalendar = usePlannerEvents(today, offsetDay(today, 6), mode === "core", calendarRevision);
   // The microphone drives the spoken assistant, the text field stays on Notion knowledge.
   const state: CoreState = assistant.phase === "idle" ? queryState : assistant.phase;
 
@@ -209,58 +223,82 @@ export function JarvisInterface() {
     void executeQuery(query);
   };
 
+  const openTask = (id: string, keepDay = false) => {
+    if (!keepDay) setSelectedDay("");
+    setTaskFocus(({ sequence }) => ({ id, sequence: sequence + 1 }));
+    setMobileCalendar(false);
+    setMode("tasks");
+  };
+
+  const openCapture = (text = "", sourceUrl = "") => {
+    setCaptureStatus("");
+    setCapture({ text, sourceUrl });
+  };
+
+  const saveCapture = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!capture || todos.busyId) return;
+    const draft = parseCapture(capture.text);
+    if (!draft.title) return;
+    setCaptureStatus("");
+    const saved = await todos.add({ ...draft, sourceUrl: capture.sourceUrl });
+    if (!saved) {
+      setCaptureStatus("Aufgabe konnte nicht gespeichert werden. Dein Text ist noch da.");
+      return;
+    }
+    setCapture((current) => current === capture ? { text: "", sourceUrl: "" } : current);
+    setCaptureStatus("Aufgabe gespeichert.");
+  };
+
   const statusText = state === "listening"
     ? "ICH HÖRE ZU"
     : state === "transcribing"
       ? "SPRACHE WIRD TRANSKRIBIERT"
       : state === "speaking" ? "ICH ANTWORTE DIR" : state === "thinking" ? "ICH VERBINDE WISSEN" : "SYSTEM BEREIT";
-  const conceptCount = nodes.filter((node) => node.kind === "concept").length;
+  const canvasMode = mode === "map" ? "map" : "core";
   const tasksCopy = todos.counts.overdue
     ? `${todos.counts.overdue} ÜBERFÄLLIG · ${todos.counts.open} OFFEN`
     : todos.counts.open
       ? `${todos.counts.open} OFFEN · ${todos.counts.today} HEUTE`
       : "KEINE OFFENEN AUFGABEN";
   // Closing keeps the canvas mounted so the graph layout, zoom and trails survive.
+  const clearConcept = () => setSelectedNodeId(null);
   const closeSetup = useCallback(() => setSetupOpen(false), []);
 
   return (
-    <main className={`jarvis-shell view-${mode}`}>
+    <main className={`personal-workspace-shell view-${mode}${mobileCalendar ? " show-task-calendar" : ""}`}>
       <div className="grid-noise" aria-hidden="true" />
       <AppHeader
         weather={weather}
         weatherLoading={weatherLoading}
         weatherError={weatherError}
-        notionStatus={notionStatus}
         modelStatus={modelStatus}
-        syncing={syncing}
         onRetryWeather={() => void loadWeather(true)}
-        onOpenNotionSetup={() => setSetupOpen(true)}
+        onOpenConnections={() => setConnectionsOpen(true)}
       />
 
-      <KnowledgePanels
-        mode={mode}
-        connected={notionStatus.connected}
-        conceptCount={conceptCount}
-        categories={categoryCounts}
-        selectedNode={selectedNode}
-        detail={conceptDetail}
-        detailLoading={detailLoading}
-        coverage={coverage}
-        sync={indexStatus?.sync ?? null}
-        onSelectCategory={selectCategory}
-      />
+      {mode === "core" && (
+        <KnowledgeIndex
+          connected={notionStatus.connected}
+          categories={categoryCounts}
+          coverage={coverage}
+          sync={indexStatus?.sync ?? null}
+          onSelectCategory={selectCategory}
+        />
+      )}
 
-      <section className="visual-stage">
+      <section className="visual-stage" aria-label={mode === "map" ? "Notion-Wissenskarte" : undefined}>
         <NeuralCanvas
-          key={mode}
+          key={canvasMode}
           state={state}
           speechActivity={assistant.speechActivity}
-          mode={mode}
+          mode={canvasMode}
           nodes={nodes}
           edges={edges}
           selectedNodeId={selectedNode.id}
           highlightedNodeIds={highlightedNodeIds}
           onSelect={selectNode}
+          onClearSelection={clearConcept}
         />
         {mode !== "map" && (
           <div className={`core-status state-${state}`}>
@@ -268,7 +306,7 @@ export function JarvisInterface() {
             <i />
           </div>
         )}
-        {mode !== "map" && (
+        {(mode === "tasks" || (mode === "core" && state !== "idle")) && (
           <div className="core-copy">
             <span>{state === "listening"
               ? "SPRICH EINFACH LOS · STOPP WENN DU FERTIG BIST"
@@ -276,38 +314,65 @@ export function JarvisInterface() {
                 ? "WHISPER WANDELT DEINE AUFNAHME IN TEXT UM"
                 : state === "speaking"
                   ? "TIPPE AUF DAS MIKROFON, UM MICH ZU UNTERBRECHEN"
-                  : state === "thinking"
-                    ? "MUSTER WERDEN ANALYSIERT"
-                    : mode === "tasks" ? tasksCopy : "DEIN WISSEN. VERBUNDEN."}</span>
+                  : state === "thinking" ? "MUSTER WERDEN ANALYSIERT" : tasksCopy}</span>
           </div>
         )}
       </section>
 
-      <MorningBriefing
-        mode={mode}
-        briefing={briefing}
-        loading={briefingLoading}
-        error={briefingError}
-        visibleItems={visibleBriefingItems}
-        savedIds={savedBriefingIds}
-        onReload={() => void loadBriefing(true)}
-        onHide={hideBriefingItem}
-        onToggleSaved={toggleSavedBriefingItem}
+      <MapWorkspace
+        visible={mode === "map"}
+        onMakeTask={openCapture}
+        conceptId={conceptId}
+        onClearConcept={clearConcept}
+        conceptDetails={conceptId ? (
+          <ConceptDetails
+            selectedNode={selectedNode}
+            detail={conceptDetail}
+            detailLoading={detailLoading}
+            onClear={clearConcept}
+          />
+        ) : null}
       />
 
-      {mode === "core" ? (
-        <TechVocabularyCarousel
-          key={briefing?.vocabulary?.date ?? "vocabulary-loading"}
-          vocabulary={briefing?.vocabulary}
-          notionConnected={notionStatus.connected}
-          savedTermIds={savedVocabularyIds}
-          savingTermId={savingVocabularyId}
-          saveError={vocabularySaveError}
-          onSave={(termId) => void saveVocabularyTerm(termId)}
-        />
-      ) : null}
+      {mode === "core" && <div className="daily-stack">
+        <TodayPanel todos={todos.todos} now={todos.now} events={dailyCalendar.events} loading={todos.loading}
+          onOpen={openTask} onPlan={() => { setSelectedDay(""); setMobileCalendar(true); setMode("tasks"); }} />
+        <details className="daily-brief">
+          <summary>Tech-Briefing</summary>
+          <MorningBriefing
+            mode={mode}
+            briefing={briefing}
+            loading={briefingLoading}
+            error={briefingError}
+            visibleItems={visibleBriefingItems}
+            savedIds={savedBriefingIds}
+            onReload={() => void loadBriefing(true)}
+            onHide={hideBriefingItem}
+            onToggleSaved={toggleSavedBriefingItem}
+          />
+        </details>
+        <details className="daily-brief">
+          <summary>Tech Vocabulary</summary>
+          <TechVocabularyCarousel
+            key={briefing?.vocabulary?.date ?? "vocabulary-loading"}
+            vocabulary={briefing?.vocabulary}
+            notionConnected={notionStatus.connected}
+            savedTermIds={savedVocabularyIds}
+            savingTermId={savingVocabularyId}
+            saveError={vocabularySaveError}
+            onSave={(termId) => void saveVocabularyTerm(termId)}
+          />
+        </details>
+      </div>}
+
+      {mode === "tasks" && <div className="tasks-mobile-switch" aria-label="Aufgabenansicht">
+        <button type="button" aria-pressed={!mobileCalendar} onClick={() => setMobileCalendar(false)}>Aufgaben</button>
+        <button type="button" aria-pressed={mobileCalendar} onClick={() => setMobileCalendar(true)}>Kalender</button>
+      </div>}
 
       <TodoBoard
+        key={taskFocus.sequence}
+        initialOpenId={taskFocus.id}
         visible={mode === "tasks"}
         todos={todos}
         selectedDay={selectedDay}
@@ -316,10 +381,12 @@ export function JarvisInterface() {
 
       <TaskCalendar
         visible={mode === "tasks"}
-        todos={todos.todos}
-        now={todos.now}
+        todos={todos}
         selectedDay={selectedDay}
         onSelectDay={setSelectedDay}
+        onOpenTask={(id) => openTask(id, true)}
+        googleConnected={googleConnected}
+        onOpenConnections={() => setConnectionsOpen(true)}
       />
 
       <nav className="mode-switcher" aria-label="Ansicht wechseln">
@@ -351,15 +418,10 @@ export function JarvisInterface() {
             activeVoice={assistant.activeVoice}
             captureMode={assistant.captureMode}
             localStatus={assistant.localStatus}
-            connectingSpotify={assistant.connectingSpotify}
-            connectingGoogle={assistant.connectingGoogle}
             onConfirm={assistant.answerConfirmation}
             onStopSpeaking={assistant.stopSpeaking}
             onSettingsChange={assistant.updateSettings}
-            onConnectSpotify={() => void assistant.startSpotifyConnect()}
-            onDisconnectSpotify={() => void assistant.stopSpotifyConnection()}
-            onConnectGoogle={() => void assistant.startGoogleConnect()}
-            onDisconnectGoogle={() => void assistant.stopGoogleConnection()}
+            onOpenConnections={() => setConnectionsOpen(true)}
             onClearError={assistant.clearError}
             onClose={assistant.reset}
           />
@@ -369,18 +431,32 @@ export function JarvisInterface() {
         onToggleListening={assistant.toggleListening}
         onClearSpeechError={assistant.clearError}
         onCloseAnswer={() => setAnswer(null)}
-        onRunPrompt={executeQuery}
+        capture={capture}
+        captureStatus={captureStatus}
+        captureBusy={Boolean(todos.busyId)}
+        onToggleCapture={() => { if (capture) setCapture(null); else openCapture(); }}
+        onCaptureChange={(text) => { setCaptureStatus(""); setCapture((current) => current ? { ...current, text } : null); }}
+        onCaptureSubmit={(event) => void saveCapture(event)}
       />
 
       <footer className="footer-line">
         <span>NOTION <i /> {notionStatus.connected
           ? `${NUMBER_FORMAT.format(coverage.foundSources)} QUELLEN · ${NUMBER_FORMAT.format(coverage.chunks)} ABSCHNITTE · ${NUMBER_FORMAT.format(coverage.concepts)} KONZEPTE`
           : "NICHT VERBUNDEN"}</span>
-        <span>{knowledge.syncedAt
-          ? `SYNC ${new Date(knowledge.syncedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`
-          : briefing ? `BRIEFING ${visibleBriefingItems.length} NEWS` : "LOCAL CORE / M4"}</span>
-        <span>{footerDate}</span>
+        <div className="footer-date">
+          {knowledge.syncedAt && <span>SYNC {new Date(knowledge.syncedAt).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span>}
+          <span>{footerDate}</span>
+        </div>
       </footer>
+
+      {connectionsOpen && (
+        <ConnectionsDialog localStatus={assistant.localStatus} notionStatus={notionStatus}
+          connectingGoogle={assistant.connectingGoogle} connectingSpotify={assistant.connectingSpotify}
+          error={assistant.connectionError} refresh={assistant.refreshLocalStatus}
+          onConnectGoogle={() => void assistant.startGoogleConnect()} onDisconnectGoogle={() => void assistant.stopGoogleConnection()}
+          onConnectSpotify={() => void assistant.startSpotifyConnect()} onDisconnectSpotify={() => void assistant.stopSpotifyConnection()}
+          onOpenNotionSetup={() => { setConnectionsOpen(false); setSetupOpen(true); }} onClose={() => setConnectionsOpen(false)} />
+      )}
 
       {setupOpen ? (
         <NotionSetupDialog

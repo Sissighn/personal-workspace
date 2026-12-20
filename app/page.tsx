@@ -1,5 +1,5 @@
-import { JarvisInterface } from "@/features/interface/components/JarvisInterface";
+import { WorkspaceInterface } from "@/features/interface/components/WorkspaceInterface";
 
 export default function HomePage() {
-  return <JarvisInterface />;
+  return <WorkspaceInterface />;
 }

@@ -14,15 +14,17 @@ async function request(pathname = "/", accept = "text/html") {
   );
 }
 
-test("server-renders the JARVIS interface", async () => {
+test("server-renders the Personal Workspace interface", async () => {
   const response = await request();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
   assert.match(html, /<title>Personal Workspace<\/title>/i);
-  assert.match(html, /PERSONAL KNOWLEDGE INTERFACE/);
-  assert.match(html, /NOTION SETUP/);
+  assert.match(html, /<strong>Personal Workspace<\/strong>/);
+  assert.match(html, /Verbindungen/);
+  assert.doesNotMatch(html, /NOTION (?:READY|SETUP)/);
+  assert.doesNotMatch(html, /DEIN WISSEN\. VERBUNDEN\./);
   assert.match(html, /SYSTEM BEREIT/);
   assert.match(html, /NICHT VERBUNDEN/);
   assert.doesNotMatch(html, /BEISPIELDATEN/);
@@ -94,7 +96,7 @@ test("rejects an invalid glossary export before contacting Notion", async () => 
 
 test("keeps the Notion token on the server side", async () => {
   const [page, notion, glossary, gitignore] = await Promise.all([
-    readFile(new URL("../../features/interface/components/JarvisInterface.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../../features/interface/components/WorkspaceInterface.tsx", import.meta.url), "utf8"),
     readFile(new URL("../../features/knowledge/server/notion.ts", import.meta.url), "utf8"),
     readFile(new URL("../../features/glossary/server/notion-glossary.ts", import.meta.url), "utf8"),
     readFile(new URL("../../.gitignore", import.meta.url), "utf8"),
