@@ -59,7 +59,7 @@ _loaded: dict[str, object] = {}
 
 def voices_directory() -> str:
     return os.environ.get("VOICE_MODELS_DIR") or os.path.join(
-        os.path.expanduser("~"), "Library/Application Support/com.sissighn.jarvis/voice/voices"
+        os.path.expanduser("~"), "Library/Application Support/com.sissighn.personal-workspace/voice/voices"
     )
 
 
