@@ -113,4 +113,14 @@ export function renderMapFrame({
   const halo = worldToScreen(center, viewport, center);
   fillNeuralHalo(context, { ...halo, radius: radius * viewport.zoom, width, height, accent: "rgba(255,193,222,.05)" });
 
+  const labelled = byId.get(focus);
+  context.textAlign = "center";
+  context.font = "11px var(--font-geist-sans), sans-serif";
+  context.fillStyle = "rgba(255,247,251,.98)";
+  if (labelled) {
+    const label = labelled.node.label.slice(0, 60);
+    const halfWidth = context.measureText(label).width / 2 + 5;
+    const x = Math.max(halfWidth, Math.min(width - halfWidth, labelled.x));
+    context.fillText(label, x, Math.max(14, Math.min(height - 5, labelled.y + 16)));
+  }
 }
