@@ -106,8 +106,12 @@ export function CommandCenter({
               : state === "speaking" ? "Antwort unterbrechen und sprechen" : "Mit dem Sprachassistenten sprechen"
             : "Diese Ansicht kann nicht auf das Mikrofon zugreifen"}
         >
-          <span className={state === "listening" ? "stop-icon" : "mic-icon"} />
-          {state === "listening" && <span className="mic-label">STOP</span>}
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {state === "listening" ? <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" /> : <>
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6" />
+            </>}
+          </svg>
         </button>
       </form>
     </section>
