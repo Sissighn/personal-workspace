@@ -64,8 +64,7 @@
 }
 
 @media (max-height: 760px) and (min-width: 681px) {
-  .index-panel, .context-panel { max-height: calc(100svh - 300px); }
-  .command-area { bottom: 45px; }
+  .index-panel { max-height: calc(100svh - 300px); }
   .quick-prompts { display: none; }
   .visual-stage { bottom: 126px; }
 }
