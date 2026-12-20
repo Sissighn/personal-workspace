@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Personal Workspace",
   "version": "0.1.0",
-  "identifier": "com.sissighn.jarvis",
+  "identifier": "com.sissighn.personal-workspace",
   "build": {
     "frontendDist": "../desktop/loader",
     "devUrl": "http://127.0.0.1:4317",
