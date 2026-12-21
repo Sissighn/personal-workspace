@@ -15,7 +15,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Die Audioaufnahme ist leer oder größer als 30 MB." }, { status: 413 });
     }
 
-    return NextResponse.json(await transcribeAudio(audio), {
+    return NextResponse.json(await transcribeAudio(audio, request.signal), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
