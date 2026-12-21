@@ -1,3 +1,4 @@
+import { pcm16ToFloat32 } from "../../desktop/actions/voice";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { curateVoices, parseVoiceList, pcmFromWav } from "../../desktop/actions/speech";
@@ -95,4 +96,17 @@ test("finds the samples behind the metadata chunk say writes first", () => {
 
 test("refuses a file that carries no audio at all", () => {
   assert.throws(() => pcmFromWav(wavFile([["fmt ", new Uint8Array(16)]])), /keine Audiodaten/u);
+});
+
+test("converts split Ollama PCM samples to the format used by native playback", async () => {
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(Uint8Array.of(0));
+      controller.enqueue(Uint8Array.of(0x80, 0xff, 0x7f, 0));
+      controller.enqueue(Uint8Array.of(0x40));
+      controller.close();
+    },
+  }).pipeThrough(pcm16ToFloat32());
+  const samples = new Float32Array(await new Response(stream).arrayBuffer());
+  assert.deepEqual([...samples], [-1, 32767 / 32768, 0.5]);
 });

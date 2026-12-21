@@ -1,7 +1,7 @@
 use std::{
     fs,
     net::{SocketAddr, TcpStream},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child as SystemChild, Command as SystemCommand, Stdio},
     sync::Mutex,
     thread,
@@ -172,13 +172,23 @@ fn supervise_service(
     });
 }
 
+fn desktop_whisper_model(app_data: &Path) -> PathBuf {
+    let directory = app_data.join("models/whisper");
+    let turbo = directory.join("ggml-large-v3-turbo-q5_0.bin");
+    if turbo.is_file() {
+        turbo
+    } else {
+        directory.join("ggml-large-v3-q5_0.bin")
+    }
+}
+
 fn spawn_speech_service(app_data: &PathBuf) -> Option<SystemChild> {
     if speech_service_is_reachable() {
         log::info!("Using the existing local Whisper service on port {SPEECH_PORT}");
         return None;
     }
 
-    let model = app_data.join("models/whisper/ggml-large-v3-q5_0.bin");
+    let model = desktop_whisper_model(app_data);
     if !model.is_file() {
         log::warn!("Desktop Whisper model is missing at {}", model.display());
         return None;
@@ -326,6 +336,15 @@ fn spawn_desktop_server(
         .sidecar("personal-workspace-server")?
         .env("PERSONAL_WORKSPACE_SERVER_PORT", SERVER_PORT.to_string())
         .env("PERSONAL_WORKSPACE_CONFIG_DIR", app_data)
+        .env(
+            "PERSONAL_WORKSPACE_WHISPER_MODEL",
+            desktop_whisper_model(app_data)
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .as_ref()
+                .trim_start_matches("ggml-"),
+        )
         .spawn()?;
 
     tauri::async_runtime::spawn(async move {

@@ -227,14 +227,17 @@ def main() -> None:
     port = int(os.environ.get("VOICE_PORT") or DEFAULT_PORT)
     server = ThreadingHTTPServer((HOST, port), Handler)
     print(f"Voice service listening on http://{HOST}:{port}", flush=True)
-    if os.environ.get("VOICE_PRELOAD", "1") != "0":
-        # Paying the model load now keeps it out of the first spoken answer.
-        threading.Thread(target=preload, daemon=True).start()
+    preload_mode = os.environ.get("VOICE_PRELOAD", "piper")
+    if preload_mode != "0":
+        # Keep the larger TTS model out of unified memory until a neural voice needs it.
+        threading.Thread(target=preload, args=(preload_mode in ("1", "all"),), daemon=True).start()
     server.serve_forever()
 
 
-def preload() -> None:
+def preload(include_qwen: bool) -> None:
     for key, voice in VOICES.items():
+        if voice["engine"] != "piper" and not include_qwen:
+            continue
         try:
             with _lock:
                 if voice["engine"] == "piper":
