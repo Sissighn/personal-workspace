@@ -5,7 +5,7 @@
  */
 const FORWARDED_HEADERS = ["content-type", "accept"];
 /** The spoken answer arrives as raw samples, and the interface needs to know their rate. */
-const RETURNED_HEADERS = ["x-personal-workspace-sample-rate", "x-personal-workspace-voice"];
+const RETURNED_HEADERS = ["x-personal-workspace-sample-rate", "x-personal-workspace-voice", "x-personal-workspace-playback-rate"];
 
 function localBaseUrl() {
   return process.env.PERSONAL_WORKSPACE_INDEXER_URL?.trim().replace(/\/$/, "") ?? "";
