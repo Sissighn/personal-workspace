@@ -156,7 +156,7 @@ async function handleMacRoute(route: string, body: Record<string, unknown>) {
   return null;
 }
 
-async function handleSpeechRoute(route: string, body: Record<string, unknown>) {
+async function handleSpeechRoute(route: string, body: Record<string, unknown>, signal: AbortSignal) {
   if (route === "/speech/voices") {
     return json({ ok: true, voices: await speech.availableVoices() });
   }
@@ -167,7 +167,7 @@ async function handleSpeechRoute(route: string, body: Record<string, unknown>) {
     const rate = typeof body.rate === "number" ? body.rate : 1;
     // The body is still being generated while it is being sent, so it is passed through as a
     // stream: cancelling it downstream reaches the engine and stops the rest of the sentence.
-    const spoken = await speech.speakStream(text, voice, rate);
+    const spoken = await speech.speakStream(text, voice, rate, signal);
     return new Response(spoken.samples, {
       status: 200,
       headers: {
@@ -175,6 +175,7 @@ async function handleSpeechRoute(route: string, body: Record<string, unknown>) {
         "Cache-Control": "no-store",
         "X-Personal-Workspace-Sample-Rate": String(spoken.sampleRate),
         "X-Personal-Workspace-Voice": encodeURIComponent(spoken.voice),
+        "X-Personal-Workspace-Playback-Rate": String(spoken.playbackRate ?? 1),
       },
     });
   }
@@ -681,7 +682,7 @@ export async function handleLocalActionRequest(request: Request): Promise<Respon
     const body = await readBody(request);
     if (route === "/thoughts" && method === "POST") return json({ thoughts: addThought(body.text, body.url) });
     return await handleMacRoute(route, body)
-      ?? await handleSpeechRoute(route, body)
+      ?? await handleSpeechRoute(route, body, request.signal)
       ?? await handleSpotifyRoute(route, body)
       ?? await handleGoogleRoute(route, body)
       ?? await handleTodoRoute(route, body)
