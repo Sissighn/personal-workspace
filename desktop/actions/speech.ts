@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { LocalActionError, isMacOs } from "./macos";
-import { serviceVoices, speakThroughService, type SpokenAudio } from "./voice";
+import { configuredPhononVoice, serviceVoices, speakThroughPhonon, speakThroughService, type SpokenAudio } from "./voice";
 
 const run = promisify(execFile);
 const VOICE_LIST_TIMEOUT_MS = 10_000;
@@ -112,14 +112,17 @@ async function systemVoices(): Promise<SystemVoice[]> {
   }
 }
 
-/**
- * The service voices replace the system ones rather than joining them: a picker that offers
- * both is a picker where the worse half is one click away.
- */
+function premiumGerman(voices: SystemVoice[]) {
+  return voices.find((voice) => voice.lang.startsWith("de-") && voice.quality === "premium");
+}
+
 export async function availableVoices(): Promise<SystemVoice[]> {
-  const neural = await serviceVoices();
-  if (!neural.length) return systemVoices();
-  return neural.map((voice) => ({ ...voice, quality: "premium" as const }));
+  const [neural, system] = await Promise.all([serviceVoices(), systemVoices()]);
+  const phonon = configuredPhononVoice();
+  const premium = premiumGerman(system);
+  const local = neural.map((voice) => ({ ...voice, quality: "premium" as const }));
+  const choices = !neural.length ? system : premium ? [premium, ...local] : local;
+  return phonon ? [{ ...phonon, quality: "premium" }, ...choices] : choices;
 }
 
 export function stopSpeaking() {
@@ -160,11 +163,8 @@ export function pcmFromWav(file: Uint8Array): Uint8Array {
 }
 
 /** Renders through `say`, which cannot stream, so its audio arrives as a single chunk. */
-async function speakThroughSystem(text: string, voiceName: string, rate: number): Promise<SpokenAudio> {
-  if (!isMacOs()) throw new LocalActionError("Sprachausgabe gibt es nur unter macOS.", 503);
-  const voices = await systemVoices();
-  const voice = voices.find((entry) => entry.id === voiceName) ?? voices[0];
-  if (!voice) throw new LocalActionError("Auf diesem Mac ist keine passende Stimme installiert.", 404);
+async function speakThroughSystem(text: string, voice: SystemVoice, rate: number, signal?: AbortSignal): Promise<SpokenAudio> {
+  signal?.throwIfAborted();
 
   const directory = await mkdtemp(join(tmpdir(), "personal-workspace-speech-"));
   const outputPath = join(directory, "voice.wav");
@@ -176,7 +176,7 @@ async function speakThroughSystem(text: string, voiceName: string, rate: number)
       "--file-format=WAVE",
       `--data-format=LEF32@${SAY_SAMPLE_RATE}`,
       "-f", "-",
-    ], { stdio: ["pipe", "ignore", "ignore"] });
+    ], { stdio: ["pipe", "ignore", "ignore"], signal });
     stopSpeaking();
     speaking = child;
     child.stdin?.end(text);
@@ -219,16 +219,40 @@ export async function speakStream(
   rawText: string,
   voiceId: string,
   rate: number,
+  signal?: AbortSignal,
 ): Promise<SpokenAudio> {
   const text = sanitize(rawText);
   if (!text) throw new LocalActionError("Es gibt keinen Text zum Vorlesen.", 400);
 
-  const neural = await serviceVoices();
-  if (neural.some((voice) => voice.id === voiceId)) {
-    return speakThroughService(text, voiceId, rate);
+  const phonon = configuredPhononVoice();
+  if (phonon && (!voiceId || voiceId === phonon.id)) {
+    try {
+      return await speakThroughPhonon(text, rate, signal);
+    } catch (error) {
+      if (signal?.aborted || !isMacOs()) throw error;
+    }
   }
-  // A setting written before this Mac had the service still names a `say` voice. As long as
-  // the service is up, its own first voice is the better answer to that stale id.
-  if (neural.length) return speakThroughService(text, neural[0].id, rate);
-  return speakThroughSystem(text, voiceId, rate);
+
+  const neural = await serviceVoices();
+  signal?.throwIfAborted();
+  const selected = neural.find((voice) => voice.id === voiceId);
+  if (selected) {
+    try {
+      return await speakThroughService(text, selected.id, rate, signal);
+    } catch (error) {
+      // A missing model must not mute the assistant when an installed voice can read the reply.
+      if (signal?.aborted || !isMacOs()) throw error;
+      const fallback = (await systemVoices())[0];
+      if (!fallback) throw error;
+      return speakThroughSystem(text, fallback, rate, signal);
+    }
+  }
+
+  const system = await systemVoices();
+  const voice = system.find((entry) => entry.id === voiceId) ?? premiumGerman(system);
+  if (voice) return speakThroughSystem(text, voice, rate, signal);
+  if (neural.length) return speakThroughService(text, neural[0].id, rate, signal);
+  if (system[0]) return speakThroughSystem(text, system[0], rate, signal);
+  if (!isMacOs()) throw new LocalActionError("Sprachausgabe gibt es nur unter macOS.", 503);
+  throw new LocalActionError("Auf diesem Mac ist keine passende Stimme installiert.", 404);
 }
