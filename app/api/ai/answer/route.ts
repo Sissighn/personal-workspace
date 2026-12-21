@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Es wurden keine verwendbaren Wissensquellen übergeben." }, { status: 400 });
     }
 
-    return NextResponse.json(await generateGroundedAnswer(query, contexts, history), {
+    return NextResponse.json(await generateGroundedAnswer(query, contexts, history, request.signal), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
