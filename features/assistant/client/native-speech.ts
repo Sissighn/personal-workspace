@@ -142,6 +142,7 @@ export async function speakNative(
   if (generation !== playbackGeneration) return;
 
   const sampleRate = Number(response.headers.get("X-Personal-Workspace-Sample-Rate")) || 24_000;
+  const playbackRate = Math.max(0.5, Math.min(1.8, Number(response.headers.get("X-Personal-Workspace-Playback-Rate")) || 1));
   const context = contextForPlayback();
   await context.resume();
 
@@ -183,11 +184,12 @@ export async function speakNative(
     buffer.copyToChannel(samples, 0);
     const source = context.createBufferSource();
     source.buffer = buffer;
+    source.playbackRate.value = playbackRate;
     source.connect(analyser);
     // Generation fell behind playback: continue from now rather than scheduling in the past.
     cursor = Math.max(cursor, context.currentTime + (started ? 0 : START_LEAD_SECONDS));
     source.start(cursor);
-    cursor += buffer.duration;
+    cursor += buffer.duration / playbackRate;
     activeSources.add(source);
     finished.push(new Promise<void>((resolveSource) => {
       source.onended = () => {
