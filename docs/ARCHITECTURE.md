@@ -68,8 +68,8 @@ data and snippets, never the integration token.
 
 | Path | Purpose |
 | --- | --- |
-| `~/Library/Application Support/com.sissighn.jarvis/knowledge-index.sqlite3` | production index |
-| `.jarvis-dev/knowledge-index.sqlite3` | development index (git-ignored) |
+| `~/Library/Application Support/com.sissighn.personal-workspace/knowledge-index.sqlite3` | production index |
+| `.personal-workspace-dev/knowledge-index.sqlite3` | development index (git-ignored) |
 | `<same directory>/todos.json` | the to-do list, owner-only and written through a temporary file |
 
 The index runs on `node:sqlite` with WAL, foreign keys, a busy timeout, `PRAGMA optimize`, and
@@ -219,7 +219,7 @@ Personal Workspace.app
    │
    ├── Tauri process ──► window + menu bar + ⌘⇧J + autostart
    │        │
-   │        ├──► packaged jarvis-server sidecar ──► http://127.0.0.1:4317
+   │        ├──► packaged personal-workspace-server sidecar ──► http://127.0.0.1:4317
    │        │                                         │
    │        │                                         ├──► /api/knowledge/* local index
    │        │                                         ├──► /api/local/* macOS, Spotify, Google actions

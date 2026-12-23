@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-111111?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522.13-111111?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Ollama](https://img.shields.io/badge/Ollama-Qwen_3.5_4B-111111?logo=ollama&logoColor=white)](https://ollama.com/library/qwen3.5)
-[![Whisper](https://img.shields.io/badge/Whisper-large--v3-111111)](https://github.com/ggml-org/whisper.cpp)
+[![Whisper](https://img.shields.io/badge/Whisper-large--v3--turbo-111111)](https://github.com/ggml-org/whisper.cpp)
 [![macOS](https://img.shields.io/badge/macOS-Tauri_2-f2b5d0?logo=apple&logoColor=111111)](https://v2.tauri.app/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f2b5d0.svg)](./LICENSE)
 ![Local first](https://img.shields.io/badge/local--first-yes-f2b5d0)
@@ -138,7 +138,7 @@ The build creates:
 
 ```text
 src-tauri/target.noindex/release/bundle/macos/Personal Workspace.app
-src-tauri/target.noindex/release/bundle/dmg/JARVIS_0.1.0_aarch64.dmg
+src-tauri/target.noindex/release/bundle/dmg/Personal Workspace_0.1.0_aarch64.dmg
 ```
 
 For normal daily use, open the installed `Personal Workspace.app` from Spotlight, Launchpad, or the Applications folder. No terminal or npm command is required. A packaged app is a fixed snapshot: source changes are not copied into the installed app automatically.
@@ -155,7 +155,7 @@ Personal Workspace does not currently include an automatic updater. That is inte
 
 Local builds are ad-hoc signed and pass macOS code-signature verification. Public distribution to other Macs requires an Apple Developer ID certificate and notarization; those private credentials are intentionally not part of the repository.
 
-`desktop:build` securely copies `.env.local` with owner-only permissions and prepares the ignored Whisper model under `~/Library/Application Support/com.sissighn.jarvis/`. It does not embed credentials or personal Notion content in the app or DMG.
+`desktop:build` securely copies `.env.local` with owner-only permissions and prepares the ignored Whisper model under `~/Library/Application Support/com.sissighn.personal-workspace/`. It does not embed credentials or personal Notion content in the app or DMG.
 
 Native behavior:
 
@@ -198,8 +198,10 @@ The index lives on this Mac only:
 
 | Environment | Location |
 | --- | --- |
-| Desktop app | `~/Library/Application Support/com.sissighn.jarvis/knowledge-index.sqlite3` |
-| Development | `.jarvis-dev/knowledge-index.sqlite3` (git-ignored) |
+| Desktop app | `~/Library/Application Support/com.sissighn.personal-workspace/knowledge-index.sqlite3` |
+| Development | `.personal-workspace-dev/knowledge-index.sqlite3` (git-ignored) |
+
+Thoughts are stored in `thoughts.json` in the same directory. The macOS updater moves the existing app data and WebView preferences when the bundle identifier changes.
 
 `npm run dev` starts the indexer on `127.0.0.1:4318` next to the web interface; the desktop app
 answers `/api/knowledge/*` inside its own Node server. Hosted builds have no index and answer
@@ -219,12 +221,12 @@ the map immediately and from the index after the next successful sync.
 
 ## Configure local speech-to-text
 
-Personal Workspace records audio with the browser `MediaRecorder` API and sends the finished in-memory recording only to the local whisper.cpp service. The default model is the multilingual `large-v3-q5_0` variant. Its distilled `turbo` sibling is roughly twice as fast but pays for the shorter decoder on everything that is not English, which is precisely the German dictation this assistant lives on.
+Personal Workspace records audio in the native app or via the browser’s `MediaRecorder` API and sends the recording to the local whisper.cpp service. The default is multilingual Whisper `large-v3-turbo-q5_0`. The app can start with the full `large-v3-q5_0` model when only that file is installed.
 
 ```dotenv
 WHISPER_BASE_URL=http://127.0.0.1:8178
 WHISPER_PORT=8178
-WHISPER_MODEL_PATH=models/whisper/ggml-large-v3-q5_0.bin
+WHISPER_MODEL_PATH=models/whisper/ggml-large-v3-turbo-q5_0.bin
 WHISPER_LANGUAGE=de
 ```
 
@@ -298,32 +300,28 @@ Summarizing a mail is the only place where text written by someone else enters t
 
 ### Speech output
 
-Answers are spoken by local neural models, not by the macOS system voices. Even Apple's premium German voices stay audibly synthetic over a longer answer, and Siri's own voices are unavailable to third-party apps through both speech synthesis and `say`.
-
-Three voices are offered, and only three — the picker is not a model browser:
+Personal Workspace reads answers locally. The voice selector shows the German macOS Premium voice
+when available and the voices provided by the optional local speech service.
 
 | Voice | Model | Engine |
 | --- | --- | --- |
+| Phonon Deutsch | `phonon:40m-de` | [Ollama Phonon](https://ollama.com/library/phonon:40m-de), optional for noncommercial use. |
+| macOS Premium (e.g. Petra) | Installed German voice | Default when available. Fully local. |
 | Thorsten | `de_DE-thorsten-high` | [Piper](https://github.com/OHF-voice/piper1-gpl), the only German voice it publishes in its highest tier |
 | Serena | `Qwen3-TTS-12Hz-0.6B-CustomVoice` | [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) through [MLX](https://github.com/ml-explore/mlx) |
 | Vivian | `Qwen3-TTS-12Hz-0.6B-CustomVoice` | the same model, its second female voice |
 
-Both engines are Python and both keep their model in memory, so they run in one small loopback
-service (`scripts/voice-server.py`) rather than being started per sentence. The audio is streamed
-while it is still being generated and played chunk by chunk, which puts roughly half a second
-between the finished answer and the first spoken word — Qwen needs several seconds for a long
-answer, but never several seconds of silence. Piper renders faster than that and simply arrives
-sooner.
+Piper and Qwen TTS run in a loopback service (`scripts/voice-server.py`) that streams audio
+as it is generated. Premium macOS voices use the local speech engine.
 
 Voice, speed, and volume are configurable in the assistant panel and stay in browser storage.
 Pressing the microphone while Personal Workspace is talking interrupts it immediately and starts a new
 recording; **UNTERBRECHEN** only stops the speech. An interruption closes the stream, and the
 service stops generating the rest of the sentence instead of finishing audio nobody will hear.
 
-If the voice service is not prepared, the assistant falls back to the best installed macOS voice
-so a fresh installation is never mute. `npm run setup:voice` is what removes that fallback: it
-creates the Python environment under `~/Library/Application Support/com.sissighn.jarvis/voice/`
-and downloads the three voices.
+To use Phonon locally for noncommercial use, run `ollama pull phonon:40m-de` and set `PERSONAL_WORKSPACE_TTS_MODEL=phonon:40m-de` in the local app configuration. It requires Ollama 0.40.9 or later and is selected by default when configured. The German macOS Premium voice is available as a fallback. `npm run setup:voice`
+creates the Python environment under `~/Library/Application Support/com.sissighn.personal-workspace/voice/`
+and downloads the models for the three optional voices. Piper preloads at startup. Qwen TTS loads when its first voice is used, or at startup when `VOICE_PRELOAD=all` is set for the voice service.
 
 ### Safety rules
 
@@ -382,7 +380,7 @@ Calendar and mail share one login. It uses Authorization Code with PKCE on a loo
 GOOGLE_CLIENT_ID=your_google_client_id
 GOOGLE_CLIENT_SECRET=your_google_client_secret
 GOOGLE_REDIRECT_PORT=4320
-JARVIS_TIME_ZONE=Europe/Berlin
+PERSONAL_WORKSPACE_TIME_ZONE=Europe/Berlin
 ```
 
 6. For the installed Mac app, run `npm run desktop:setup` to copy the project configuration. Restart the app, open **Verbindungen** in the header or from the calendar, and select **Verbinden** next to Google. The consent screen opens in your default browser and asks for exactly two permissions: calendar events, and reading mail. Personal Workspace waits on the loopback port and stores the tokens in `google-auth.json` next to the knowledge index with owner-only permissions (`chmod 600`).
@@ -396,7 +394,7 @@ Volume control and emptying the trash use AppleScript. macOS asks once for permi
 Additional programs can be allowed by voice with a comma-separated list:
 
 ```dotenv
-JARVIS_ALLOWED_APPS=Figma,Slack
+PERSONAL_WORKSPACE_ALLOWED_APPS=Figma,Slack
 ```
 
 Not yet included: a hands-free wake word and Notion knowledge as a tool. Knowledge questions stay in the text field for now.
@@ -435,15 +433,15 @@ from `.env.local.example` on purpose so the normal setup stays minimal.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `JARVIS_CONFIG_DIR` | unset | directory holding the runtime `.env.local` and the knowledge index. The Tauri shell sets it to `~/Library/Application Support/com.sissighn.jarvis/` for the packaged sidecar. |
-| `JARVIS_ENV_FILE` | unset | explicit path to the runtime environment file, checked first. The packaged server then falls back to `$JARVIS_CONFIG_DIR/.env.local` and the project's `.env.local`; the standalone indexer falls back to the project file only. |
-| `JARVIS_INDEX_DIR` | unset | index location for the indexer only; used when `JARVIS_CONFIG_DIR` is unset. Without either, the index goes to `~/Library/Application Support/com.sissighn.jarvis/` when `NODE_ENV=production` and to `.jarvis-dev/` otherwise. |
-| `JARVIS_SERVER_PORT` | `4317` | loopback port of the packaged sidecar. The Tauri shell passes its own fixed port; values outside 1–65535 fall back to the default. |
-| `JARVIS_WEB_PORT` | unset | binds the vinext dev server to `127.0.0.1` on this port. `npm run desktop:web` uses it to serve the native development window on `4317`. |
+| `PERSONAL_WORKSPACE_CONFIG_DIR` | unset | directory holding the runtime `.env.local` and the knowledge index. The Tauri shell sets it to `~/Library/Application Support/com.sissighn.personal-workspace/` for the packaged sidecar. |
+| `PERSONAL_WORKSPACE_ENV_FILE` | unset | explicit path to the runtime environment file, checked first. The packaged server then falls back to `$PERSONAL_WORKSPACE_CONFIG_DIR/.env.local` and the project's `.env.local`; the standalone indexer falls back to the project file only. |
+| `PERSONAL_WORKSPACE_INDEX_DIR` | unset | index location for the indexer only; used when `PERSONAL_WORKSPACE_CONFIG_DIR` is unset. Without either, the index goes to `~/Library/Application Support/com.sissighn.personal-workspace/` when `NODE_ENV=production` and to `.personal-workspace-dev/` otherwise. |
+| `PERSONAL_WORKSPACE_SERVER_PORT` | `4317` | loopback port of the packaged sidecar. The Tauri shell passes its own fixed port; values outside 1–65535 fall back to the default. |
+| `PERSONAL_WORKSPACE_WEB_PORT` | unset | binds the vinext dev server to `127.0.0.1` on this port. `npm run desktop:web` uses it to serve the native development window on `4317`. |
 | `WHISPER_SERVER_BIN` | `/opt/homebrew/bin/whisper-server` | path to the `whisper-server` executable, for a non-Homebrew or custom whisper.cpp build |
 | `VOICE_BASE_URL` | `http://127.0.0.1:8179` | address of the local voice service the action layer speaks to |
 | `VOICE_PORT` | `8179` | loopback port the voice service listens on; must match `VOICE_BASE_URL` |
-| `VOICE_HOME` | `~/Library/Application Support/com.sissighn.jarvis/voice` | directory holding the voice environment and its models |
+| `VOICE_HOME` | `~/Library/Application Support/com.sissighn.personal-workspace/voice` | directory holding the voice environment and its models |
 | `VOICE_PYTHON` | `$VOICE_HOME/venv/bin/python3` | interpreter that carries both voice engines |
 | `VOICE_MODELS_DIR` | `$VOICE_HOME/voices` | directory holding the Piper voice files |
 | `ESPEAK_DATA_PATH` | `/opt/homebrew/share` | parent of `espeak-ng-data`; the published Piper wheel ships an incomplete copy and otherwise looks for a build-time path |
@@ -457,7 +455,7 @@ from `.env.local.example` on purpose so the normal setup stays minimal.
 | Tech briefing | OpenAI News, GitHub Changelog, Techpresso, Hacker News | server-side aggregation, scoring, and deduplication |
 | Tech vocabulary | curated local catalogue + optional Notion table | deterministic five-term daily rotation; explicit single-row export |
 | Weather | Open-Meteo | server-side fetch with a 30-minute memory cache |
-| Voice input | microphone + local whisper.cpp | MediaRecorder capture and local large-v3 transcription |
+| Voice input | microphone + local whisper.cpp | native or browser capture with local large-v3 Turbo transcription |
 | Voice assistant | local Ollama + local action layer | local tool calling, allowlisted functions, confirmation before irreversible actions |
 | To-do list | local `todos.json` | owner-only file next to the index, deterministic urgency groups with a stored hand-made order, scored spoken matching, native deadline reminders |
 | Spotify control | Spotify Web API | PKCE login on loopback, tokens stored locally with owner-only permissions |
@@ -549,7 +547,7 @@ The Qwen and Whisper capabilities are intentionally local runtime features. A ho
 
 ## Technology
 
-Next.js 16, React 19, TypeScript, Canvas 2D, `node:sqlite` with FTS5, Ollama, Qwen 3.5, EmbeddingGemma, whisper.cpp, Whisper large-v3, vinext, Cloudflare Workers, the Notion API, Open-Meteo, BM25, reciprocal rank fusion, and cosine similarity.
+Next.js 16, React 19, TypeScript, Canvas 2D, `node:sqlite` with FTS5, Ollama, Qwen 3.5, EmbeddingGemma, whisper.cpp, Whisper large-v3 Turbo, vinext, Cloudflare Workers, the Notion API, Open-Meteo, BM25, reciprocal rank fusion, and cosine similarity.
 
 ## License
 
