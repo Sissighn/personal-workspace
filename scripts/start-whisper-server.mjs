@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { access } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 
@@ -9,7 +9,10 @@ try {
   // Defaults keep the speech service usable without a local environment file.
 }
 
-const modelSetting = process.env.WHISPER_MODEL_PATH || "models/whisper/ggml-large-v3-q5_0.bin";
+const turbo = "models/whisper/ggml-large-v3-turbo-q5_0.bin";
+const hasTurbo = (await stat(turbo).catch(() => null))?.isFile();
+const modelSetting = process.env.WHISPER_MODEL_PATH?.trim()
+  || (hasTurbo ? turbo : "models/whisper/ggml-large-v3-q5_0.bin");
 const modelPath = isAbsolute(modelSetting) ? modelSetting : resolve(process.cwd(), modelSetting);
 const executable = process.env.WHISPER_SERVER_BIN || "/opt/homebrew/bin/whisper-server";
 const port = process.env.WHISPER_PORT || "8178";
