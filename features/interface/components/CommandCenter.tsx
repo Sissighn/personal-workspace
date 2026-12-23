@@ -53,7 +53,7 @@ export function CommandCenter({
         <div className="model-progress" role="status" aria-live="polite">
           <span className="model-spinner" aria-hidden="true"><i /><i /><i /></span>
           <span>{state === "transcribing" ? "WHISPER TRANSKRIBIERT DEINE AUFNAHME" : "LOKALES MODELL VERARBEITET DEINE FRAGE"}</span>
-          <b>{state === "transcribing" ? "LOCAL STT" : "QWEN 3.5"}</b>
+          <b>{state === "transcribing" ? "LOCAL STT" : "OLLAMA"}</b>
         </div>
       )}
       {capture && (
