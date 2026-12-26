@@ -144,17 +144,16 @@ export function WorkspaceInterface() {
         retrievalContextFromHistory(conversation),
         controller.signal,
       );
+      if (controller.signal.aborted || requestId !== requestIdRef.current) return;
       const baseAnswer = answerFromChunks(cleanQuery, retrieval.chunks, retrieval.conceptIds);
       if (retrieval.conceptIds.length) {
         setSelectedNodeId(retrieval.conceptIds[0]);
         setMode("map");
       }
 
+      setAnswer(baseAnswer);
       if (!baseAnswer.sources.length) {
-        if (requestId === requestIdRef.current) {
-          setAnswer(baseAnswer);
-          conversationRef.current = rememberConversationTurn(conversation, baseAnswer);
-        }
+        conversationRef.current = rememberConversationTurn(conversation, baseAnswer);
         return;
       }
 
